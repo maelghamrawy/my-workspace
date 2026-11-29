@@ -12,6 +12,7 @@ import (
 
 	"github.com/maelghamrawy/my-workspace/backend/internal/config"
 	httpdelivery "github.com/maelghamrawy/my-workspace/backend/internal/delivery/http"
+	"github.com/maelghamrawy/my-workspace/backend/internal/delivery/ws"
 	"github.com/maelghamrawy/my-workspace/backend/internal/pkg/authjwt"
 	"github.com/maelghamrawy/my-workspace/backend/internal/repository"
 	"github.com/maelghamrawy/my-workspace/backend/internal/usecase"
@@ -41,10 +42,19 @@ func main() {
 	jwtMgr := authjwt.NewManager(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	userRepo := repository.NewUserRepository(pool)
 	wsRepo := repository.NewWorkspaceRepository(pool)
+	stapleRepo := repository.NewStapleRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
+
+	hub := ws.NewHub()
 	authUC := usecase.NewAuthUsecase(userRepo, jwtMgr)
 	wsUC := usecase.NewWorkspaceUsecase(wsRepo)
+	stapleUC := usecase.NewStapleUsecase(stapleRepo, wsRepo, hub)
+	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub)
+	wsHandler := ws.NewHandler(hub, jwtMgr, wsUC)
 
-	router := httpdelivery.NewRouter(authUC, wsUC, jwtMgr)
+	router := httpdelivery.NewRouter(httpdelivery.Deps{
+		Auth: authUC, Workspaces: wsUC, Staples: stapleUC, Orders: orderUC, JWT: jwtMgr, WS: wsHandler,
+	})
 	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router}
 
 	go func() {

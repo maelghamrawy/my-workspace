@@ -10,11 +10,11 @@ import (
 )
 
 type Config struct {
-	AppEnv         string
-	HTTPAddr       string
-	DatabaseURL    string
-	JWTSecret      string
-	AccessTokenTTL time.Duration
+	AppEnv          string
+	HTTPAddr        string
+	DatabaseURL     string
+	JWTSecret       string
+	AccessTokenTTL  time.Duration
 	RefreshTokenTTL time.Duration
 }
 
