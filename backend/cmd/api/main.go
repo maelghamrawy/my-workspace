@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/maelghamrawy/my-workspace/backend/internal/adapter/firebase"
 	"github.com/maelghamrawy/my-workspace/backend/internal/config"
 	httpdelivery "github.com/maelghamrawy/my-workspace/backend/internal/delivery/http"
 	"github.com/maelghamrawy/my-workspace/backend/internal/delivery/ws"
@@ -46,14 +47,18 @@ func main() {
 	orderRepo := repository.NewOrderRepository(pool)
 
 	hub := ws.NewHub()
+	notifier := firebase.NewNotifier(ctx)
+	notifyUC := usecase.NewNotifyUsecase(wsRepo, notifier)
 	authUC := usecase.NewAuthUsecase(userRepo, jwtMgr)
 	wsUC := usecase.NewWorkspaceUsecase(wsRepo)
 	stapleUC := usecase.NewStapleUsecase(stapleRepo, wsRepo, hub)
-	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub)
+	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub).WithNotify(notifyUC)
+	reportUC := usecase.NewReportUsecase(orderRepo)
 	wsHandler := ws.NewHandler(hub, jwtMgr, wsUC)
 
 	router := httpdelivery.NewRouter(httpdelivery.Deps{
-		Auth: authUC, Workspaces: wsUC, Staples: stapleUC, Orders: orderUC, JWT: jwtMgr, WS: wsHandler,
+		Auth: authUC, Workspaces: wsUC, Staples: stapleUC, Orders: orderUC,
+		Reports: reportUC, Notify: notifyUC, JWT: jwtMgr, WS: wsHandler,
 	})
 	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: router}
 

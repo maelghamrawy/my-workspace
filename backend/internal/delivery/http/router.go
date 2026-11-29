@@ -18,6 +18,8 @@ type Deps struct {
 	Workspaces *usecase.WorkspaceUsecase
 	Staples    *usecase.StapleUsecase
 	Orders     *usecase.OrderUsecase
+	Reports    *usecase.ReportUsecase
+	Notify     *usecase.NotifyUsecase
 	JWT        *authjwt.Manager
 	WS         *ws.Handler
 }
@@ -48,6 +50,8 @@ func NewRouter(deps Deps) *gin.Engine {
 	wsH := NewWorkspaceHandlers(deps.Workspaces)
 	stapleH := NewStapleHandlers(deps.Staples)
 	orderH := NewOrderHandlers(deps.Orders)
+	reportH := NewReportHandlers(deps.Reports)
+	notifyH := NewNotifyHandlers(deps.Notify)
 
 	v1 := r.Group("/v1")
 	{
@@ -70,6 +74,13 @@ func NewRouter(deps Deps) *gin.Engine {
 			authed.POST("/workspaces/join", wsH.Join)
 			authed.GET("/orders/pending", orderH.ListPending)
 
+			if deps.Reports != nil {
+				authed.GET("/reports/summary", reportH.Summary)
+				authed.GET("/reports/consumption", reportH.Consumption)
+				authed.GET("/reports/export.pdf", reportH.ExportPDF)
+				authed.GET("/reports/export.xlsx", reportH.ExportXLSX)
+			}
+
 			member := authed.Group("/workspaces/:workspace_id")
 			member.Use(MembershipMiddleware(deps.Workspaces))
 			{
@@ -88,6 +99,10 @@ func NewRouter(deps Deps) *gin.Engine {
 				member.PATCH("/orders/:order_id", orderH.Update)
 				member.POST("/orders/:order_id/purchase", orderH.Purchase)
 				member.DELETE("/orders/:order_id", orderH.Delete)
+
+				if deps.Notify != nil {
+					member.POST("/notify-shopping", notifyH.NotifyShopping)
+				}
 			}
 		}
 	}

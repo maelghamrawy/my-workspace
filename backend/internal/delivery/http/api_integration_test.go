@@ -345,6 +345,155 @@ func TestPurchaseRejectsNonFiniteAmounts(t *testing.T) {
 	}
 }
 
+func TestReportsNotifyAndExportsIntegration(t *testing.T) {
+	router, cleanup := setupRouter(t)
+	defer cleanup()
+
+	suffix := time.Now().UnixNano()
+	ownerToken := register(t, router, fmt.Sprintf("reports%d@example.com", suffix), "Reporter")
+	memberToken := register(t, router, fmt.Sprintf("member-rep%d@example.com", suffix), "Member")
+
+	patch := doJSON(t, router, http.MethodPatch, "/v1/me", map[string]any{
+		"fcm_token": "token-owner-" + fmt.Sprint(suffix),
+	}, ownerToken)
+	if patch.Code != http.StatusOK {
+		t.Fatalf("patch me: %s", patch.Body.String())
+	}
+	_ = doJSON(t, router, http.MethodPatch, "/v1/me", map[string]any{
+		"fcm_token": "token-member-" + fmt.Sprint(suffix),
+	}, memberToken)
+
+	wsResp := doJSON(t, router, http.MethodPost, "/v1/workspaces", map[string]any{
+		"name": "Groceries", "type": "recurring", "renewal_day": 1, "budget_amount": "200.00",
+	}, ownerToken)
+	if wsResp.Code != http.StatusCreated {
+		t.Fatalf("create ws: %s", wsResp.Body.String())
+	}
+	var ws struct {
+		ID         string `json:"id"`
+		InviteCode string `json:"invite_code"`
+	}
+	_ = json.Unmarshal(wsResp.Body.Bytes(), &ws)
+
+	join := doJSON(t, router, http.MethodPost, "/v1/workspaces/join", map[string]any{
+		"invite_code": ws.InviteCode,
+	}, memberToken)
+	if join.Code != http.StatusOK {
+		t.Fatalf("join: %s", join.Body.String())
+	}
+
+	pastMonth := time.Now().UTC().AddDate(0, -1, 0).Format("2006-01")
+	pastWS := doJSON(t, router, http.MethodPost, "/v1/workspaces", map[string]any{
+		"name": "Old Trip", "type": "one_time", "active_month": pastMonth, "budget_amount": "80.00",
+	}, ownerToken)
+	if pastWS.Code != http.StatusCreated {
+		t.Fatalf("past one_time: %s", pastWS.Body.String())
+	}
+	var past struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(pastWS.Body.Bytes(), &past)
+
+	cycle := time.Now().UTC().Format("2006-01")
+	orderResp := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+ws.ID+"/orders", map[string]any{
+		"name": "Milk", "billing_cycle": cycle,
+	}, ownerToken)
+	var order struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(orderResp.Body.Bytes(), &order)
+	purchase := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+ws.ID+"/orders/"+order.ID+"/purchase", map[string]any{
+		"quantity": "2.000", "price": "5.00",
+	}, ownerToken)
+	if purchase.Code != http.StatusOK {
+		t.Fatalf("purchase: %s", purchase.Body.String())
+	}
+
+	pastOrder := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+past.ID+"/orders", map[string]any{
+		"name": "Snacks", "billing_cycle": pastMonth,
+	}, ownerToken)
+	var po struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(pastOrder.Body.Bytes(), &po)
+	pastPurchase := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+past.ID+"/orders/"+po.ID+"/purchase", map[string]any{
+		"quantity": "1.000", "price": "12.00",
+	}, ownerToken)
+	if pastPurchase.Code != http.StatusOK {
+		t.Fatalf("past purchase: %s", pastPurchase.Body.String())
+	}
+
+	summary := doJSON(t, router, http.MethodGet, "/v1/reports/summary?from="+pastMonth+"&to="+cycle, nil, ownerToken)
+	if summary.Code != http.StatusOK {
+		t.Fatalf("summary: %s", summary.Body.String())
+	}
+	var sumBody struct {
+		Workspaces []struct {
+			WorkspaceName string `json:"workspace_name"`
+			Cycles        []struct {
+				BillingCycle string `json:"billing_cycle"`
+			} `json:"cycles"`
+		} `json:"workspaces"`
+	}
+	_ = json.Unmarshal(summary.Body.Bytes(), &sumBody)
+	foundPast, foundCurrent := false, false
+	for _, w := range sumBody.Workspaces {
+		if w.WorkspaceName == "Old Trip" {
+			foundPast = true
+			for _, c := range w.Cycles {
+				if c.BillingCycle == pastMonth {
+					foundPast = true
+				}
+			}
+		}
+		if w.WorkspaceName == "Groceries" {
+			for _, c := range w.Cycles {
+				if c.BillingCycle == cycle {
+					foundCurrent = true
+				}
+			}
+		}
+	}
+	if !foundPast || !foundCurrent {
+		t.Fatalf("summary missing workspaces/cycles: past=%v current=%v body=%s", foundPast, foundCurrent, summary.Body.String())
+	}
+
+	cons := doJSON(t, router, http.MethodGet, "/v1/reports/consumption?billing_cycle="+cycle, nil, ownerToken)
+	if cons.Code != http.StatusOK {
+		t.Fatalf("consumption: %s", cons.Body.String())
+	}
+	var consBody struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	_ = json.Unmarshal(cons.Body.Bytes(), &consBody)
+	if len(consBody.Items) == 0 {
+		t.Fatal("expected consumption items for current cycle")
+	}
+
+	pdf := doJSON(t, router, http.MethodGet, "/v1/reports/export.pdf?from="+pastMonth+"&to="+cycle, nil, ownerToken)
+	if pdf.Code != http.StatusOK {
+		t.Fatalf("pdf export: %s", pdf.Body.String())
+	}
+	if !bytes.HasPrefix(pdf.Body.Bytes(), []byte("%PDF")) {
+		t.Fatal("expected PDF magic header")
+	}
+
+	xlsx := doJSON(t, router, http.MethodGet, "/v1/reports/export.xlsx?from="+pastMonth+"&to="+cycle, nil, ownerToken)
+	if xlsx.Code != http.StatusOK {
+		t.Fatalf("xlsx export: %s", xlsx.Body.String())
+	}
+	if len(xlsx.Body.Bytes()) < 100 {
+		t.Fatal("expected non-trivial xlsx payload")
+	}
+
+	notify := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+ws.ID+"/notify-shopping", map[string]any{}, ownerToken)
+	if notify.Code != http.StatusOK {
+		t.Fatalf("notify-shopping: %s", notify.Body.String())
+	}
+}
+
 func setupRouter(t *testing.T) (http.Handler, func()) {
 	t.Helper()
 	dbURL := os.Getenv("DATABASE_URL")
@@ -372,13 +521,17 @@ func setupRouter(t *testing.T) (http.Handler, func()) {
 	jwtMgr := authjwt.NewManager(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	hub := ws.NewHub()
 	wsRepo := repository.NewWorkspaceRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
 	authUC := usecase.NewAuthUsecase(repository.NewUserRepository(pool), jwtMgr)
 	wsUC := usecase.NewWorkspaceUsecase(wsRepo)
 	stapleUC := usecase.NewStapleUsecase(repository.NewStapleRepository(pool), wsRepo, hub)
-	orderUC := usecase.NewOrderUsecase(repository.NewOrderRepository(pool), wsRepo, hub)
+	notifyUC := usecase.NewNotifyUsecase(wsRepo, usecase.NoopNotifier{})
+	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub).WithNotify(notifyUC)
+	reportUC := usecase.NewReportUsecase(orderRepo)
 	wsHandler := ws.NewHandler(hub, jwtMgr, wsUC)
 	router := httpdelivery.NewRouter(httpdelivery.Deps{
-		Auth: authUC, Workspaces: wsUC, Staples: stapleUC, Orders: orderUC, JWT: jwtMgr, WS: wsHandler,
+		Auth: authUC, Workspaces: wsUC, Staples: stapleUC, Orders: orderUC,
+		Reports: reportUC, Notify: notifyUC, JWT: jwtMgr, WS: wsHandler,
 	})
 	return router, func() { pool.Close() }
 }

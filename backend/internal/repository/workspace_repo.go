@@ -205,6 +205,61 @@ ORDER BY m.joined_at ASC
 	return out, rows.Err()
 }
 
+// ListRecurring lists all recurring workspaces (for renewal scanning).
+func (r *WorkspaceRepository) ListRecurring(ctx context.Context) ([]domain.Workspace, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT id, name, type::text, renewal_day, active_month, budget_amount::text, invite_code, created_by, created_at, updated_at
+FROM workspaces
+WHERE type = 'recurring'
+ORDER BY created_at ASC
+`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.Workspace, 0)
+	for rows.Next() {
+		var ws domain.Workspace
+		if err := rows.Scan(&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, ws)
+	}
+	return out, rows.Err()
+}
+
+// ListMemberFCMTokens returns non-empty FCM tokens for workspace members,
+// optionally excluding one user (e.g. the actor who triggered the notify).
+func (r *WorkspaceRepository) ListMemberFCMTokens(ctx context.Context, workspaceID uuid.UUID, excludeUserID *uuid.UUID) ([]string, error) {
+	q := `
+SELECT u.fcm_token
+FROM workspace_members m
+JOIN users u ON u.id = m.user_id
+WHERE m.workspace_id = $1
+  AND u.fcm_token IS NOT NULL
+  AND length(trim(u.fcm_token)) > 0
+`
+	args := []any{workspaceID}
+	if excludeUserID != nil {
+		q += ` AND m.user_id <> $2`
+		args = append(args, *excludeUserID)
+	}
+	rows, err := r.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]string, 0)
+	for rows.Next() {
+		var tok string
+		if err := rows.Scan(&tok); err != nil {
+			return nil, err
+		}
+		out = append(out, tok)
+	}
+	return out, rows.Err()
+}
+
 func randomInviteCode(n int) (string, error) {
 	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	out := make([]byte, n)
