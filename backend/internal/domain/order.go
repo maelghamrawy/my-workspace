@@ -2,12 +2,16 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// Matches PostgreSQL NUMERIC(12, 3) for order/staple quantities.
+const maxQuantity = 999_999_999.999
 
 type OrderStatus string
 
@@ -56,6 +60,12 @@ func ParseQuantity(s string) (float64, error) {
 	if err != nil {
 		return 0, Wrap(ErrValidation, "validation_failed", fmt.Sprintf("invalid quantity: %s", s))
 	}
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, Wrap(ErrValidation, "validation_failed", fmt.Sprintf("invalid quantity: %s", s))
+	}
+	if math.Abs(v) > maxQuantity {
+		return 0, Wrap(ErrValidation, "validation_failed", "quantity exceeds allowed range")
+	}
 	return v, nil
 }
 
@@ -87,5 +97,9 @@ func PurchaseLineTotal(quantity, price string) (string, error) {
 	}
 	q, _ := ParseQuantity(quantity)
 	p, _ := ParseMoney(price)
-	return FormatMoney(q * p), nil
+	total := q * p
+	if math.IsInf(total, 0) || total > maxMoney {
+		return "", Wrap(ErrValidation, "validation_failed", "line total exceeds allowed range")
+	}
+	return FormatMoney(total), nil
 }

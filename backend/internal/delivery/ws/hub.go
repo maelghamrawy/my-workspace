@@ -22,11 +22,11 @@ func NewHub() *Hub {
 }
 
 type Client struct {
-	hub          *Hub
-	conn         *websocket.Conn
-	userID       uuid.UUID
-	send         chan []byte
-	mu           sync.Mutex
+	hub           *Hub
+	conn          *websocket.Conn
+	userID        uuid.UUID
+	send          chan []byte
+	mu            sync.Mutex
 	subscriptions map[uuid.UUID]struct{}
 }
 

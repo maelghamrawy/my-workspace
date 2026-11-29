@@ -212,9 +212,9 @@ func TestOrdersStaplesPurchaseIntegration(t *testing.T) {
 	}
 	var purchased struct {
 		Order struct {
-			Status   string  `json:"status"`
-			Quantity string  `json:"quantity"`
-			Price    string  `json:"price"`
+			Status   string `json:"status"`
+			Quantity string `json:"quantity"`
+			Price    string `json:"price"`
 		} `json:"order"`
 		Workspace struct {
 			SpentAmount     string `json:"spent_amount"`
@@ -279,6 +279,69 @@ func TestOrdersStaplesPurchaseIntegration(t *testing.T) {
 	_ = json.Unmarshal(details.Body.Bytes(), &detail)
 	if detail.SpentAmount != "7.00" || detail.RemainingBudget != "93.00" || detail.PurchasedCount < 1 {
 		t.Fatalf("workspace details budget mismatch: %+v", detail)
+	}
+}
+
+func TestPurchaseRejectsNonFiniteAmounts(t *testing.T) {
+	router, cleanup := setupRouter(t)
+	defer cleanup()
+
+	suffix := time.Now().UnixNano()
+	token := register(t, router, fmt.Sprintf("nanbuyer%d@example.com", suffix), "Buyer")
+	wsResp := doJSON(t, router, http.MethodPost, "/v1/workspaces", map[string]any{
+		"name": "Finite", "type": "recurring", "renewal_day": 1, "budget_amount": "100.00",
+	}, token)
+	if wsResp.Code != http.StatusCreated {
+		t.Fatalf("workspace create: %s", wsResp.Body.String())
+	}
+	var ws struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(wsResp.Body.Bytes(), &ws)
+	cycle := time.Now().UTC().Format("2006-01")
+
+	cases := []struct {
+		name     string
+		quantity string
+		price    string
+	}{
+		{"qty NaN", "NaN", "1.00"},
+		{"qty Inf", "Inf", "1.00"},
+		{"qty -Inf", "-Inf", "1.00"},
+		{"price NaN", "1.000", "NaN"},
+		{"price Inf", "1.000", "Inf"},
+		{"price -Inf", "1.000", "-Inf"},
+		{"qty overflow", "1000000000", "1.00"},
+		{"price overflow", "1.000", "10000000000"},
+	}
+	for i, tc := range cases {
+		orderResp := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+ws.ID+"/orders", map[string]any{
+			"name": fmt.Sprintf("Item-%d", i), "billing_cycle": cycle,
+		}, token)
+		if orderResp.Code != http.StatusCreated {
+			t.Fatalf("%s: order create: %s", tc.name, orderResp.Body.String())
+		}
+		var order struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(orderResp.Body.Bytes(), &order)
+
+		purchaseResp := doJSON(t, router, http.MethodPost, "/v1/workspaces/"+ws.ID+"/orders/"+order.ID+"/purchase", map[string]any{
+			"quantity": tc.quantity, "price": tc.price,
+		}, token)
+		if purchaseResp.Code != http.StatusBadRequest {
+			t.Fatalf("%s: expected 400, got %d body=%s", tc.name, purchaseResp.Code, purchaseResp.Body.String())
+		}
+		var errBody struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(purchaseResp.Body.Bytes(), &errBody)
+		if errBody.Error.Code != "validation_failed" {
+			t.Fatalf("%s: expected validation_failed, got %+v", tc.name, errBody.Error)
+		}
 	}
 }
 

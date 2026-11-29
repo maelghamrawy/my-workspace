@@ -27,3 +27,49 @@ func TestPurchaseLineTotal(t *testing.T) {
 		t.Fatal("expected zero quantity error")
 	}
 }
+
+func TestParseQuantityRejectsNonFinite(t *testing.T) {
+	for _, raw := range []string{"NaN", "Inf", "-Inf", "+Inf", "nan", "inf"} {
+		if _, err := domain.ParseQuantity(raw); err == nil {
+			t.Fatalf("expected error for quantity %q", raw)
+		}
+	}
+}
+
+func TestParseMoneyRejectsNonFinite(t *testing.T) {
+	for _, raw := range []string{"NaN", "Inf", "-Inf", "+Inf", "nan", "inf"} {
+		if _, err := domain.ParseMoney(raw); err == nil {
+			t.Fatalf("expected error for money %q", raw)
+		}
+	}
+}
+
+func TestValidatePurchaseAmountsRejectsNonFinite(t *testing.T) {
+	cases := []struct {
+		qty, price string
+	}{
+		{"NaN", "1.00"},
+		{"Inf", "1.00"},
+		{"-Inf", "1.00"},
+		{"1.000", "NaN"},
+		{"1.000", "Inf"},
+		{"1.000", "-Inf"},
+	}
+	for _, tc := range cases {
+		if err := domain.ValidatePurchaseAmounts(tc.qty, tc.price); err == nil {
+			t.Fatalf("expected error for qty=%q price=%q", tc.qty, tc.price)
+		}
+	}
+}
+
+func TestParseQuantityRejectsOverflow(t *testing.T) {
+	if _, err := domain.ParseQuantity("1000000000"); err == nil {
+		t.Fatal("expected overflow error for quantity beyond NUMERIC(12,3)")
+	}
+}
+
+func TestParseMoneyRejectsOverflow(t *testing.T) {
+	if _, err := domain.ParseMoney("10000000000"); err == nil {
+		t.Fatal("expected overflow error for money beyond NUMERIC(12,2)")
+	}
+}

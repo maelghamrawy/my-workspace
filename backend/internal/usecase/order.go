@@ -148,10 +148,10 @@ func (u *OrderUsecase) Purchase(ctx context.Context, userID, workspaceID, orderI
 	if err := u.requireMember(ctx, workspaceID, userID); err != nil {
 		return PurchaseOutput{}, err
 	}
-	qty := domain.FormatQuantity(mustQty(in.Quantity))
-	if err := domain.ValidatePurchaseAmounts(qty, in.Price); err != nil {
+	if err := domain.ValidatePurchaseAmounts(in.Quantity, in.Price); err != nil {
 		return PurchaseOutput{}, err
 	}
+	qty := domain.FormatQuantity(mustQty(in.Quantity))
 	price := domain.FormatMoney(mustMoney(in.Price))
 	res, err := u.orders.Purchase(ctx, workspaceID, orderID, userID, qty, price, u.now().UTC())
 	if err != nil {
@@ -160,9 +160,9 @@ func (u *OrderUsecase) Purchase(ctx context.Context, userID, workspaceID, orderI
 	u.bus.Publish(RealtimeEvent{
 		Event: "order.purchased", WorkspaceID: workspaceID, BillingCycle: res.Order.BillingCycle, OccurredAt: u.now().UTC(),
 		Payload: map[string]any{
-			"order":             res.Order,
-			"spent_amount":      res.Workspace.SpentAmount,
-			"remaining_budget":  domain.RemainingBudget(res.Workspace.BudgetAmount, res.Workspace.SpentAmount),
+			"order":            res.Order,
+			"spent_amount":     res.Workspace.SpentAmount,
+			"remaining_budget": domain.RemainingBudget(res.Workspace.BudgetAmount, res.Workspace.SpentAmount),
 		},
 	})
 	return PurchaseOutput{Order: res.Order, Workspace: res.Workspace}, nil

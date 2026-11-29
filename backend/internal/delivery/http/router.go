@@ -1,12 +1,17 @@
 package httpdelivery
 
 import (
+	"fmt"
+	"regexp"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/maelghamrawy/my-workspace/backend/internal/delivery/ws"
 	"github.com/maelghamrawy/my-workspace/backend/internal/pkg/authjwt"
 	"github.com/maelghamrawy/my-workspace/backend/internal/usecase"
 )
+
+var accessTokenQueryRE = regexp.MustCompile(`([?&]access_token=)[^&]*`)
 
 type Deps struct {
 	Auth       *usecase.AuthUsecase
@@ -17,9 +22,27 @@ type Deps struct {
 	WS         *ws.Handler
 }
 
+func redactAccessToken(path string) string {
+	return accessTokenQueryRE.ReplaceAllString(path, `${1}[REDACTED]`)
+}
+
+func requestLogger() gin.HandlerFunc {
+	return gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
+		return fmt.Sprintf("[GIN] %v | %3d | %13v | %15s | %-7s %s\n%s",
+			param.TimeStamp.Format("2006/01/02 - 15:04:05"),
+			param.StatusCode,
+			param.Latency,
+			param.ClientIP,
+			param.Method,
+			redactAccessToken(param.Path),
+			param.ErrorMessage,
+		)
+	})
+}
+
 func NewRouter(deps Deps) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Recovery(), gin.Logger())
+	r.Use(gin.Recovery(), requestLogger())
 
 	authH := NewAuthHandlers(deps.Auth)
 	wsH := NewWorkspaceHandlers(deps.Workspaces)

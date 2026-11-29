@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -9,6 +10,9 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// Matches PostgreSQL NUMERIC(12, 2) for money columns (budget, price, spend).
+const maxMoney = 9_999_999_999.99
 
 type WorkspaceType string
 
@@ -98,8 +102,14 @@ func ParseMoney(s string) (float64, error) {
 	if err != nil {
 		return 0, Wrap(ErrValidation, "validation_failed", fmt.Sprintf("invalid money value: %s", s))
 	}
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, Wrap(ErrValidation, "validation_failed", fmt.Sprintf("invalid money value: %s", s))
+	}
 	if v < 0 {
 		return 0, Wrap(ErrValidation, "validation_failed", "budget_amount must be >= 0")
+	}
+	if v > maxMoney {
+		return 0, Wrap(ErrValidation, "validation_failed", "money value exceeds allowed range")
 	}
 	return v, nil
 }

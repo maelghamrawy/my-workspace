@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/maelghamrawy/my-workspace/backend/internal/domain"
@@ -197,7 +199,7 @@ RETURNING id, workspace_id, staple_id, name, status::text, billing_cycle,
 		&o.Quantity, &o.Price, &o.CreatedBy, &o.PurchasedBy, &o.PurchasedAt, &o.CreatedAt, &o.UpdatedAt,
 	)
 	if err != nil {
-		return PurchaseResult{}, err
+		return PurchaseResult{}, mapNumericOverflow(err)
 	}
 
 	_, err = tx.Exec(ctx, `
@@ -208,6 +210,9 @@ DO UPDATE SET spent_amount = workspace_cycle_spend.spent_amount + EXCLUDED.spent
               updated_at = now()
 `, workspaceID, o.BillingCycle, lineTotal)
 	if err != nil {
+		if mapped := mapNumericOverflow(err); mapped != err {
+			return PurchaseResult{}, mapped
+		}
 		return PurchaseResult{}, fmt.Errorf("update spend: %w", err)
 	}
 
@@ -249,4 +254,17 @@ func scanOrders(rows pgx.Rows) ([]domain.Order, error) {
 		out = append(out, o)
 	}
 	return out, rows.Err()
+}
+
+func mapNumericOverflow(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		if pgErr.Code == "22003" || strings.Contains(strings.ToLower(pgErr.Message), "numeric field overflow") {
+			return domain.Wrap(domain.ErrValidation, "validation_failed", "numeric value exceeds allowed range")
+		}
+	}
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "numeric field overflow") {
+		return domain.Wrap(domain.ErrValidation, "validation_failed", "numeric value exceeds allowed range")
+	}
+	return err
 }
