@@ -15,6 +15,7 @@ type OrderUsecase struct {
 	orders     *repository.OrderRepository
 	workspaces *repository.WorkspaceRepository
 	bus        RealtimePublisher
+	notify     *NotifyUsecase
 	now        func() time.Time
 }
 
@@ -23,6 +24,12 @@ func NewOrderUsecase(orders *repository.OrderRepository, workspaces *repository.
 		bus = noopPublisher{}
 	}
 	return &OrderUsecase{orders: orders, workspaces: workspaces, bus: bus, now: time.Now}
+}
+
+// WithNotify attaches push notifications for new pending orders.
+func (u *OrderUsecase) WithNotify(n *NotifyUsecase) *OrderUsecase {
+	u.notify = n
+	return u
 }
 
 func (u *OrderUsecase) requireMember(ctx context.Context, workspaceID, userID uuid.UUID) error {
@@ -99,6 +106,9 @@ func (u *OrderUsecase) Create(ctx context.Context, userID, workspaceID uuid.UUID
 	u.bus.Publish(RealtimeEvent{
 		Event: "order.created", WorkspaceID: workspaceID, BillingCycle: cycle, OccurredAt: u.now().UTC(), Payload: o,
 	})
+	if u.notify != nil {
+		u.notify.NotifyPendingOrder(ctx, userID, o)
+	}
 	return o, nil
 }
 

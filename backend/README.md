@@ -1,6 +1,6 @@
 # My Workspace Backend
 
-Go API for auth and workspaces (ticket #3).
+Go API for auth, workspaces, orders, reports, FCM, and cron renewals.
 
 ## Quick start
 
@@ -12,13 +12,19 @@ go run ./cmd/api
 
 API base: `http://localhost:8080/v1`
 
+Optional renewal worker (daily staple → pending order copy):
+
+```bash
+go run ./cmd/worker
+# or one-shot: RUN_RENEWAL_ONCE=1 go run ./cmd/worker
+```
+
+FCM: set `FIREBASE_CREDENTIALS_FILE` (or `GOOGLE_APPLICATION_CREDENTIALS`) to a service-account JSON path. When unset, push sends are a local no-op.
+
 ## Tests
 
 ```bash
-# unit tests always run
-go test ./internal/domain ./internal/pkg/...
-
-# full suite (integration skips if Postgres is down)
+go vet ./...
 go test ./...
 ```
 
