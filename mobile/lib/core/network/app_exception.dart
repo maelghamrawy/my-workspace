@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 
@@ -60,6 +63,8 @@ class AppException extends Equatable implements Exception {
           statusCode: response.statusCode,
         );
       }
+      final fromBytes = _envelopeFromBytes(data, response.statusCode);
+      if (fromBytes != null) return fromBytes;
       return AppException(
         type: typeForStatus(response.statusCode),
         code: 'http_${response.statusCode}',
@@ -106,6 +111,32 @@ class AppException extends Equatable implements Exception {
             ? AppExceptionType.server
             : AppExceptionType.unknown;
     }
+  }
+
+  /// Binary export calls use [ResponseType.bytes]; error bodies are still JSON.
+  static AppException? _envelopeFromBytes(Object? data, int? statusCode) {
+    List<int>? bytes;
+    if (data is Uint8List) {
+      bytes = data;
+    } else if (data is List<int>) {
+      bytes = data;
+    }
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      final text = utf8.decode(bytes);
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        return AppException.fromJson(
+          Map<String, dynamic>.from(decoded),
+          statusCode: statusCode,
+        );
+      }
+    } on FormatException {
+      return null;
+    } on Object {
+      return null;
+    }
+    return null;
   }
 
   final AppExceptionType type;

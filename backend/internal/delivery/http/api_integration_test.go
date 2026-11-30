@@ -21,6 +21,86 @@ import (
 	"github.com/maelghamrawy/my-workspace/backend/internal/usecase"
 )
 
+func TestRegisterWithoutDisplayNameThenPatchMe(t *testing.T) {
+	router, cleanup := setupRouter(t)
+	defer cleanup()
+
+	suffix := time.Now().UnixNano()
+	email := fmt.Sprintf("noname%d@example.com", suffix)
+	regResp := doJSON(t, router, http.MethodPost, "/v1/auth/register", map[string]any{
+		"email": email, "password": "password123", "locale": "en-US", "theme": "system",
+	}, "")
+	if regResp.Code != http.StatusCreated {
+		t.Fatalf("register without display_name status=%d body=%s", regResp.Code, regResp.Body.String())
+	}
+	var reg struct {
+		AccessToken string `json:"access_token"`
+		User        struct {
+			DisplayName string `json:"display_name"`
+		} `json:"user"`
+	}
+	if err := json.Unmarshal(regResp.Body.Bytes(), &reg); err != nil {
+		t.Fatal(err)
+	}
+	if reg.User.DisplayName != "" {
+		t.Fatalf("expected empty display_name, got %q", reg.User.DisplayName)
+	}
+
+	patch := doJSON(t, router, http.MethodPatch, "/v1/me", map[string]any{
+		"display_name": "Samira",
+	}, reg.AccessToken)
+	if patch.Code != http.StatusOK {
+		t.Fatalf("PATCH /me status=%d body=%s", patch.Code, patch.Body.String())
+	}
+	var me struct {
+		DisplayName string `json:"display_name"`
+	}
+	_ = json.Unmarshal(patch.Body.Bytes(), &me)
+	if me.DisplayName != "Samira" {
+		t.Fatalf("expected Samira, got %q", me.DisplayName)
+	}
+}
+
+func TestMembershipIDORForbidden(t *testing.T) {
+	router, cleanup := setupRouter(t)
+	defer cleanup()
+
+	suffix := time.Now().UnixNano()
+	ownerToken := register(t, router, fmt.Sprintf("owner%d@example.com", suffix), "Owner")
+	strangerToken := register(t, router, fmt.Sprintf("stranger%d@example.com", suffix), "Stranger")
+
+	create := doJSON(t, router, http.MethodPost, "/v1/workspaces", map[string]any{
+		"name": "Private", "type": "recurring", "renewal_day": 1, "budget_amount": "10.00",
+	}, ownerToken)
+	if create.Code != http.StatusCreated {
+		t.Fatalf("create: %s", create.Body.String())
+	}
+	var ws struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(create.Body.Bytes(), &ws)
+
+	paths := []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodGet, "/v1/workspaces/" + ws.ID, nil},
+		{http.MethodPatch, "/v1/workspaces/" + ws.ID, map[string]any{"name": "Hijack"}},
+		{http.MethodDelete, "/v1/workspaces/" + ws.ID, nil},
+		{http.MethodGet, "/v1/workspaces/" + ws.ID + "/orders", nil},
+		{http.MethodPost, "/v1/workspaces/" + ws.ID + "/orders", map[string]any{"name": "X"}},
+		{http.MethodGet, "/v1/workspaces/" + ws.ID + "/staples", nil},
+		{http.MethodPost, "/v1/workspaces/" + ws.ID + "/notify-shopping", map[string]any{}},
+	}
+	for _, tc := range paths {
+		resp := doJSON(t, router, tc.method, tc.path, tc.body, strangerToken)
+		if resp.Code != http.StatusForbidden {
+			t.Fatalf("%s %s expected 403, got %d body=%s", tc.method, tc.path, resp.Code, resp.Body.String())
+		}
+	}
+}
+
 func TestAuthAndWorkspacesIntegration(t *testing.T) {
 	router, cleanup := setupRouter(t)
 	defer cleanup()
@@ -498,7 +578,7 @@ func setupRouter(t *testing.T) (http.Handler, func()) {
 	t.Helper()
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://myworkspace:myworkspace@localhost:5432/myworkspace?sslmode=disable"
+		dbURL = "postgres://myworkspace:myworkspace@localhost:5433/myworkspace?sslmode=disable"
 	}
 	ctx := context.Background()
 	pool, err := repository.NewPool(ctx, dbURL)
@@ -523,7 +603,7 @@ func setupRouter(t *testing.T) (http.Handler, func()) {
 	wsRepo := repository.NewWorkspaceRepository(pool)
 	orderRepo := repository.NewOrderRepository(pool)
 	authUC := usecase.NewAuthUsecase(repository.NewUserRepository(pool), jwtMgr)
-	wsUC := usecase.NewWorkspaceUsecase(wsRepo)
+	wsUC := usecase.NewWorkspaceUsecase(wsRepo, hub)
 	stapleUC := usecase.NewStapleUsecase(repository.NewStapleRepository(pool), wsRepo, hub)
 	notifyUC := usecase.NewNotifyUsecase(wsRepo, usecase.NoopNotifier{})
 	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub).WithNotify(notifyUC)

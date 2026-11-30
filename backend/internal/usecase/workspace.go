@@ -13,11 +13,15 @@ import (
 
 type WorkspaceUsecase struct {
 	workspaces *repository.WorkspaceRepository
+	bus        RealtimePublisher
 	now        func() time.Time
 }
 
-func NewWorkspaceUsecase(workspaces *repository.WorkspaceRepository) *WorkspaceUsecase {
-	return &WorkspaceUsecase{workspaces: workspaces, now: time.Now}
+func NewWorkspaceUsecase(workspaces *repository.WorkspaceRepository, bus RealtimePublisher) *WorkspaceUsecase {
+	if bus == nil {
+		bus = noopPublisher{}
+	}
+	return &WorkspaceUsecase{workspaces: workspaces, bus: bus, now: time.Now}
 }
 
 type CreateWorkspaceInput struct {
@@ -78,7 +82,15 @@ func (u *WorkspaceUsecase) Update(ctx context.Context, userID, workspaceID uuid.
 			return domain.Workspace{}, err
 		}
 	}
-	return u.workspaces.Update(ctx, workspaceID, in.Name, in.BudgetAmount, in.RenewalDay, u.now().UTC())
+	ws, err := u.workspaces.Update(ctx, workspaceID, in.Name, in.BudgetAmount, in.RenewalDay, u.now().UTC())
+	if err != nil {
+		return domain.Workspace{}, err
+	}
+	u.bus.Publish(RealtimeEvent{
+		Event: "workspace.updated", WorkspaceID: workspaceID, BillingCycle: ws.BillingCycle, OccurredAt: u.now().UTC(),
+		Payload: ws,
+	})
+	return ws, nil
 }
 
 func (u *WorkspaceUsecase) Delete(ctx context.Context, userID, workspaceID uuid.UUID) error {

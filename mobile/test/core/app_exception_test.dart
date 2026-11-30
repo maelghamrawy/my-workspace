@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_workspace/core/network/app_exception.dart';
@@ -85,5 +88,31 @@ void main() {
       ),
     );
     expect(e, same(mapped));
+  });
+
+  test('fromDio decodes JSON error envelope from binary response bodies', () {
+    final envelope = utf8.encode(
+      jsonEncode({
+        'error': {
+          'code': 'unauthorized',
+          'message': 'missing token',
+          'details': <String, dynamic>{},
+        },
+      }),
+    );
+    final exception = DioException(
+      requestOptions: RequestOptions(path: '/reports/export.pdf'),
+      response: Response<List<int>>(
+        requestOptions: RequestOptions(path: '/reports/export.pdf'),
+        statusCode: 401,
+        data: Uint8List.fromList(envelope),
+      ),
+      type: DioExceptionType.badResponse,
+    );
+
+    final mapped = AppException.fromDio(exception);
+    expect(mapped.code, 'unauthorized');
+    expect(mapped.type, AppExceptionType.unauthorized);
+    expect(mapped.message, 'missing token');
   });
 }

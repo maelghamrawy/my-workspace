@@ -2,6 +2,12 @@
 ///
 /// Arithmetic stays in minor units so a purchase preview does not drift.
 abstract final class Decimals {
+  /// Matches PostgreSQL `NUMERIC(12, 2)` / Go `maxMoney`.
+  static const maxMoneyCents = 999999999999; // 9_999_999_999.99
+
+  /// Matches PostgreSQL `NUMERIC(12, 3)` / Go `maxQuantity`.
+  static const maxQuantityMilli = 999999999999; // 999_999_999.999
+
   static final RegExp moneyPattern = RegExp(r'^\d+(\.\d{1,2})?$');
   static final RegExp quantityPattern = RegExp(r'^\d+(\.\d{1,3})?$');
 
@@ -13,7 +19,9 @@ abstract final class Decimals {
     final frac = parts.length == 1
         ? 0
         : int.parse(parts[1].padRight(2, '0'));
-    return whole * 100 + frac;
+    final cents = whole * 100 + frac;
+    if (cents > maxMoneyCents) return null;
+    return cents;
   }
 
   static int? quantityToMilli(String raw) {
@@ -24,7 +32,9 @@ abstract final class Decimals {
     final frac = parts.length == 1
         ? 0
         : int.parse(parts[1].padRight(3, '0'));
-    return whole * 1000 + frac;
+    final milli = whole * 1000 + frac;
+    if (milli > maxQuantityMilli) return null;
+    return milli;
   }
 
   static String centsToMoney(int cents) {

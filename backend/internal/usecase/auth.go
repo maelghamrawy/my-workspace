@@ -46,7 +46,7 @@ func (u *AuthUsecase) Register(ctx context.Context, in RegisterInput) (TokenPair
 	if len(in.Password) < 8 {
 		return TokenPair{}, domain.Wrap(domain.ErrValidation, "validation_failed", "password must be at least 8 characters")
 	}
-	if err := domain.ValidateDisplayName(in.DisplayName); err != nil {
+	if err := domain.ValidateDisplayNameOptional(in.DisplayName); err != nil {
 		return TokenPair{}, err
 	}
 	if err := domain.ValidateLocale(in.Locale); err != nil {

@@ -167,12 +167,13 @@ func (u *OrderUsecase) Purchase(ctx context.Context, userID, workspaceID, orderI
 	if err != nil {
 		return PurchaseOutput{}, err
 	}
+	spent := domain.FormatMoney(mustMoney(res.Workspace.SpentAmount))
 	u.bus.Publish(RealtimeEvent{
 		Event: "order.purchased", WorkspaceID: workspaceID, BillingCycle: res.Order.BillingCycle, OccurredAt: u.now().UTC(),
 		Payload: map[string]any{
 			"order":            res.Order,
-			"spent_amount":     res.Workspace.SpentAmount,
-			"remaining_budget": domain.RemainingBudget(res.Workspace.BudgetAmount, res.Workspace.SpentAmount),
+			"spent_amount":     spent,
+			"remaining_budget": domain.RemainingBudget(res.Workspace.BudgetAmount, spent),
 		},
 	})
 	return PurchaseOutput{Order: res.Order, Workspace: res.Workspace}, nil

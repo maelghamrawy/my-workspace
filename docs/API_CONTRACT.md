@@ -135,11 +135,17 @@ Request:
 }
 ```
 
+Notes:
+
+1. `display_name` is **optional**. Omit it (or send `""`) to register with an empty name; the mobile Name Setup screen then calls `PATCH /me`.
+2. When provided and non-empty, `display_name` must be 1–80 characters after trim.
+3. `locale` defaults to `en-US` when omitted; `theme` defaults to `system`.
+
 Response `201`:
 
 ```json
 {
-  "user": { "id": "...", "email": "sam@example.com", "display_name": "Sam", "locale": "en-US", "theme": "system", "created_at": "..." },
+  "user": { "id": "...", "email": "sam@example.com", "display_name": "", "locale": "en-US", "theme": "system", "created_at": "..." },
   "access_token": "<jwt>",
   "refresh_token": "<jwt>",
   "expires_in": 3600
@@ -303,7 +309,13 @@ Rules:
 2. Recurring updates may change `renewal_day` and `budget_amount`.
 3. One-time updates may change `budget_amount` only for metadata edits in v1.
 
-Response `200`: `Workspace`.
+Response `200`: `Workspace`. Broadcasts `workspace.updated` on the WebSocket hub.
+
+### DELETE `/workspaces/{workspace_id}`
+
+Auth: required (member)
+
+Response `204`. Removes the workspace and cascading members / orders / staples.
 
 ### POST `/workspaces/join`
 
@@ -560,6 +572,62 @@ Response `200`:
 ```
 
 Includes ended one-time workspaces.
+
+### GET `/reports/consumption`
+
+Auth: required
+
+Query:
+
+| Param | Required | Meaning |
+|-------|----------|---------|
+| `billing_cycle` | no | Target `YYYY-MM` (defaults to the current cycle) |
+
+Response `200`:
+
+```json
+{
+  "billing_cycle": "2026-11",
+  "items": [
+    {
+      "name": "Milk",
+      "total_quantity": "4.000",
+      "purchase_count": 3,
+      "total_spent": "37.50"
+    }
+  ]
+}
+```
+
+### GET `/reports/export.pdf`
+
+Auth: required
+
+Query: `from`, `to` (`YYYY-MM`, optional; same defaults as summary).
+
+Response `200`: `application/pdf` binary with `Content-Disposition: attachment; filename="report-{from}-{to}.pdf"`.
+
+### GET `/reports/export.xlsx`
+
+Auth: required
+
+Query: `from`, `to` (`YYYY-MM`, optional).
+
+Response `200`: XLSX binary (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`) with matching `Content-Disposition`.
+
+### POST `/workspaces/{workspace_id}/notify-shopping`
+
+Auth: required (member)
+
+Request body: `{}` (or empty).
+
+Response `200`:
+
+```json
+{ "status": "ok" }
+```
+
+Sends an FCM push to other members when a device token is registered.
 
 ## 8. WebSocket
 

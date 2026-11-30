@@ -32,6 +32,7 @@ With Postgres up:
 
 ```bash
 docker compose up -d
-set DATABASE_URL=postgres://myworkspace:myworkspace@localhost:5432/myworkspace?sslmode=disable
+# Compose maps host 5433 → container 5432
+set DATABASE_URL=postgres://myworkspace:myworkspace@localhost:5433/myworkspace?sslmode=disable
 go test ./...
 ```

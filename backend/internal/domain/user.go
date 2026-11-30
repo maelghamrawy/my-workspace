@@ -31,6 +31,19 @@ func ValidateDisplayName(name string) error {
 	return nil
 }
 
+// ValidateDisplayNameOptional allows omit/empty on register; non-empty values
+// must still be 1–80 characters after trim.
+func ValidateDisplayNameOptional(name string) error {
+	n := strings.TrimSpace(name)
+	if n == "" {
+		return nil
+	}
+	if len(n) > 80 {
+		return Wrap(ErrValidation, "validation_failed", "display_name must be 1-80 characters")
+	}
+	return nil
+}
+
 func ValidateLocale(locale string) error {
 	switch locale {
 	case "ar-EG", "en-US", "":
