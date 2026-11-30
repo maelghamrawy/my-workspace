@@ -1,0 +1,81 @@
+import 'billing_cycle.dart';
+import 'shop_order.dart';
+import 'workspace.dart';
+
+/// Port for workspace, order, and staple calls. The UI depends on this,
+/// not on Dio.
+abstract class ShoppingRepository {
+  Future<List<Workspace>> listHome();
+
+  Future<Workspace> createWorkspace(WorkspaceDraft draft);
+
+  Future<Workspace> joinWorkspace(String inviteCode);
+
+  Future<Workspace> getWorkspace(String id);
+
+  Future<Workspace> updateWorkspace({
+    required String id,
+    String? name,
+    String? budgetAmount,
+    int? renewalDay,
+  });
+
+  Future<void> deleteWorkspace(String id);
+
+  Future<List<WorkspaceMember>> listMembers(String workspaceId);
+
+  Future<List<Staple>> listStaples(String workspaceId);
+
+  Future<Staple> createStaple({
+    required String workspaceId,
+    required String name,
+    required String defaultQty,
+    String? notes,
+  });
+
+  Future<Staple> updateStaple({
+    required String workspaceId,
+    required String stapleId,
+    required String name,
+    required String defaultQty,
+    String? notes,
+  });
+
+  Future<void> deleteStaple({
+    required String workspaceId,
+    required String stapleId,
+  });
+
+  Future<({String billingCycle, List<ShopOrder> items})> listOrders({
+    required String workspaceId,
+    required String billingCycle,
+  });
+
+  Future<List<ShopOrder>> listPending();
+
+  Future<ShopOrder> createOrder({
+    required String workspaceId,
+    required String name,
+    required String billingCycle,
+  });
+
+  Future<ShopOrder> updateOrder({
+    required String workspaceId,
+    required String orderId,
+    required String name,
+  });
+
+  Future<PurchaseResult> purchase({
+    required String workspaceId,
+    required String orderId,
+    required String quantity,
+    required String price,
+  });
+
+  Future<void> deleteOrder({
+    required String workspaceId,
+    required String orderId,
+  });
+
+  Future<void> notifyShopping(String workspaceId);
+}

@@ -12,6 +12,7 @@ import '../../features/onboarding/presentation/onboarding_provider.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/pending_orders/presentation/pending_orders_screen.dart';
+import '../../features/workspace_detail/presentation/workspace_detail_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import 'app_redirect.dart';
@@ -71,6 +72,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.workspaces,
                 builder: (_, _) => const HomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':workspaceId',
+                    builder: (_, state) => WorkspaceDetailScreen(
+                      workspaceId: state.pathParameters['workspaceId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

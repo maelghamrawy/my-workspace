@@ -19,7 +19,11 @@ import 'package:my_workspace/features/auth/domain/app_user.dart';
 import 'package:my_workspace/features/auth/domain/auth_repository.dart';
 import 'package:my_workspace/features/auth/domain/auth_session.dart';
 import 'package:my_workspace/features/auth/presentation/providers/auth_controller.dart';
+import 'package:my_workspace/features/shopping/domain/shopping_repository.dart';
+import 'package:my_workspace/features/shopping/presentation/shopping_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_shopping_repository.dart';
 
 const testUser = AppUser(
   id: '11111111-1111-1111-1111-111111111111',
@@ -117,6 +121,7 @@ Future<void> settle(WidgetTester tester) async {
 Future<List<Override>> _overrides(
   FakeAuthRepository repo, {
   bool onboardingSeen = false,
+  ShoppingRepository? shopping,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (onboardingSeen) 'onboarding_seen': true,
@@ -126,6 +131,9 @@ Future<List<Override>> _overrides(
     prefsStoreProvider.overrideWithValue(PrefsStore(prefs)),
     tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
     authRepositoryProvider.overrideWithValue(repo),
+    shoppingRepositoryProvider.overrideWithValue(
+      shopping ?? FakeShoppingRepository(),
+    ),
     useGoogleFontsProvider.overrideWithValue(false),
   ];
 }
@@ -162,8 +170,13 @@ Future<void> pumpApp(
   required FakeAuthRepository repo,
   Locale locale = AppLocales.english,
   bool onboardingSeen = false,
+  ShoppingRepository? shopping,
 }) async {
-  final overrides = await _overrides(repo, onboardingSeen: onboardingSeen);
+  final overrides = await _overrides(
+    repo,
+    onboardingSeen: onboardingSeen,
+    shopping: shopping,
+  );
   await tester.pumpWidget(
     _localized(
       locale,
@@ -182,8 +195,12 @@ Future<void> pumpScreen(
   Widget screen, {
   Locale locale = AppLocales.english,
   FakeAuthRepository? repo,
+  ShoppingRepository? shopping,
 }) async {
-  final overrides = await _overrides(repo ?? FakeAuthRepository());
+  final overrides = await _overrides(
+    repo ?? FakeAuthRepository(),
+    shopping: shopping,
+  );
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => screen),
