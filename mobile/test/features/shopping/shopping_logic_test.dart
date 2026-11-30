@@ -1,0 +1,121 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_workspace/core/ws/ws_event.dart';
+import 'package:my_workspace/features/shopping/domain/billing_cycle.dart';
+import 'package:my_workspace/features/shopping/domain/decimals.dart';
+import 'package:my_workspace/features/shopping/domain/shop_order.dart';
+import 'package:my_workspace/features/shopping/domain/workspace.dart';
+import 'package:my_workspace/features/shopping/presentation/shopping_state.dart';
+
+void main() {
+  test('renewal day must be 1–31 and one-time needs YYYY-MM', () {
+    expect(
+      const WorkspaceDraft.recurring(name: 'Home', renewalDay: 0).isValid,
+      isFalse,
+    );
+    expect(
+      const WorkspaceDraft.recurring(name: 'Home', renewalDay: 28).isValid,
+      isTrue,
+    );
+    expect(
+      const WorkspaceDraft.oneTime(name: 'Trip', activeMonth: '2026-13').isValid,
+      isFalse,
+    );
+    expect(
+      const WorkspaceDraft.oneTime(name: 'Trip', activeMonth: '2026-11').isValid,
+      isTrue,
+    );
+  });
+
+  test('purchase amounts reject zero, blank, and extra decimals', () {
+    expect(PurchaseAmounts.tryParse('0', '12.50'), isNull);
+    expect(PurchaseAmounts.tryParse('1', '0'), isNull);
+    expect(PurchaseAmounts.tryParse('1', ''), isNull);
+    expect(PurchaseAmounts.tryParse('1.25', '12.5'), isNotNull);
+    expect(PurchaseAmounts.tryParse('1.2345', '2'), isNull);
+    expect(Decimals.lineTotalCents('2.000', '12.50'), 2500);
+  });
+
+  test('month stepper shifts YYYY-MM across year boundaries', () {
+    expect(BillingCycle.shift('2026-12', 1), '2027-01');
+    expect(BillingCycle.shift('2026-01', -1), '2025-12');
+  });
+
+  test('purchase removes the order from unified pending and updates budget', () {
+    const workspace = Workspace(
+      id: 'ws-1',
+      name: 'Groceries',
+      kind: WorkspaceKind.recurring,
+      renewalDay: 1,
+      budgetAmount: '500.00',
+      spentAmount: '120.00',
+      remainingBudget: '380.00',
+      inviteCode: 'HOME7K',
+      billingCycle: '2026-11',
+      pendingCount: 1,
+    );
+    const order = ShopOrder(
+      id: 'order-1',
+      workspaceId: 'ws-1',
+      workspaceName: 'Groceries',
+      name: 'Milk',
+      status: OrderStatus.pending,
+      billingCycle: '2026-11',
+      createdBy: 'user-1',
+    );
+    const start = ShoppingState(
+      home: [workspace],
+      pending: [order],
+      pendingLoaded: true,
+      details: {
+        'ws-1': DetailSlice(workspace: workspace, cycle: '2026-11', orders: [order]),
+      },
+    );
+
+    final next = start.applyPurchase(
+      const PurchaseResult(
+        order: ShopOrder(
+          id: 'order-1',
+          workspaceId: 'ws-1',
+          name: 'Milk',
+          status: OrderStatus.purchased,
+          billingCycle: '2026-11',
+          quantity: '1.000',
+          price: '12.50',
+          purchasedBy: 'user-1',
+        ),
+        workspace: WorkspaceBudget(
+          id: 'ws-1',
+          spentAmount: '132.50',
+          remainingBudget: '367.50',
+          billingCycle: '2026-11',
+        ),
+      ),
+    );
+
+    expect(next.pending, isEmpty);
+    expect(next.home.single.remainingBudget, '367.50');
+    expect(next.home.single.pendingCount, 0);
+    expect(next.details['ws-1']!.pendingOrders, isEmpty);
+    expect(next.details['ws-1']!.purchasedOrders.single.price, '12.50');
+  });
+
+  test('order.created from a websocket frame lands in pending', () {
+    const start = ShoppingState(pendingLoaded: true);
+    final next = start.applyEvent(
+      const WsEvent(
+        event: WsEventNames.orderCreated,
+        workspaceId: 'ws-1',
+        billingCycle: '2026-11',
+        payload: {
+          'id': 'order-9',
+          'workspace_id': 'ws-1',
+          'workspace_name': 'Groceries',
+          'name': 'Bread',
+          'status': 'pending',
+          'billing_cycle': '2026-11',
+        },
+      ),
+    );
+    expect(next.pending.single.name, 'Bread');
+  });
+}
