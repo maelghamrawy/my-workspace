@@ -69,7 +69,22 @@ class AuthController extends Notifier<AuthState> {
 
   /// `PATCH /me` with the chosen display name. Throws [AppException].
   Future<void> setDisplayName(String name) async {
-    final user = await _repo.patchMe(displayName: name.trim());
+    await updateProfile(displayName: name.trim());
+  }
+
+  /// `PATCH /me` for the fields the caller sets. Throws [AppException].
+  Future<void> updateProfile({
+    String? displayName,
+    String? locale,
+    String? theme,
+    String? fcmToken,
+  }) async {
+    final user = await _repo.patchMe(
+      displayName: displayName,
+      locale: locale,
+      theme: theme,
+      fcmToken: fcmToken,
+    );
     state = AuthState.authenticated(user);
   }
 

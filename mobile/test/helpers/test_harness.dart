@@ -19,10 +19,13 @@ import 'package:my_workspace/features/auth/domain/app_user.dart';
 import 'package:my_workspace/features/auth/domain/auth_repository.dart';
 import 'package:my_workspace/features/auth/domain/auth_session.dart';
 import 'package:my_workspace/features/auth/presentation/providers/auth_controller.dart';
+import 'package:my_workspace/features/reports/domain/reports_repository.dart';
+import 'package:my_workspace/features/reports/presentation/reports_controller.dart';
 import 'package:my_workspace/features/shopping/domain/shopping_repository.dart';
 import 'package:my_workspace/features/shopping/presentation/shopping_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_reports_repository.dart';
 import 'fake_shopping_repository.dart';
 
 const testUser = AppUser(
@@ -49,6 +52,7 @@ class FakeAuthRepository implements AuthRepository {
 
   bool signedIn;
   AppUser user;
+  String? lastFcmToken;
 
   @override
   Future<bool> hasTokens() async => signedIn;
@@ -87,6 +91,7 @@ class FakeAuthRepository implements AuthRepository {
     String? theme,
     String? fcmToken,
   }) async {
+    if (fcmToken != null) lastFcmToken = fcmToken;
     user = AppUser(
       id: user.id,
       email: user.email,
@@ -122,6 +127,9 @@ Future<List<Override>> _overrides(
   FakeAuthRepository repo, {
   bool onboardingSeen = false,
   ShoppingRepository? shopping,
+  ReportsRepository? reports,
+  ReportShareGateway? share,
+  List<Override> extra = const [],
 }) async {
   SharedPreferences.setMockInitialValues({
     if (onboardingSeen) 'onboarding_seen': true,
@@ -134,7 +142,14 @@ Future<List<Override>> _overrides(
     shoppingRepositoryProvider.overrideWithValue(
       shopping ?? FakeShoppingRepository(),
     ),
+    reportsRepositoryProvider.overrideWithValue(
+      reports ?? FakeReportsRepository(),
+    ),
+    reportShareGatewayProvider.overrideWithValue(
+      share ?? RecordingShareGateway(),
+    ),
     useGoogleFontsProvider.overrideWithValue(false),
+    ...extra,
   ];
 }
 
@@ -171,11 +186,17 @@ Future<void> pumpApp(
   Locale locale = AppLocales.english,
   bool onboardingSeen = false,
   ShoppingRepository? shopping,
+  ReportsRepository? reports,
+  ReportShareGateway? share,
+  List<Override> extra = const [],
 }) async {
   final overrides = await _overrides(
     repo,
     onboardingSeen: onboardingSeen,
     shopping: shopping,
+    reports: reports,
+    share: share,
+    extra: extra,
   );
   await tester.pumpWidget(
     _localized(
@@ -196,10 +217,16 @@ Future<void> pumpScreen(
   Locale locale = AppLocales.english,
   FakeAuthRepository? repo,
   ShoppingRepository? shopping,
+  ReportsRepository? reports,
+  ReportShareGateway? share,
+  List<Override> extra = const [],
 }) async {
   final overrides = await _overrides(
     repo ?? FakeAuthRepository(),
     shopping: shopping,
+    reports: reports,
+    share: share,
+    extra: extra,
   );
   final router = GoRouter(
     routes: [
