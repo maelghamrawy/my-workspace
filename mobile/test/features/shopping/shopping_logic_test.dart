@@ -35,6 +35,42 @@ void main() {
     expect(Decimals.lineTotalCents('2.000', '12.50'), 2500);
   });
 
+  test('money and quantity reject values beyond NUMERIC(12,*)', () {
+    expect(Decimals.moneyToCents('10000000000'), isNull);
+    expect(Decimals.moneyToCents('9999999999.99'), isNotNull);
+    expect(Decimals.quantityToMilli('1000000000'), isNull);
+    expect(Decimals.quantityToMilli('999999999.999'), isNotNull);
+    expect(PurchaseAmounts.tryParse('1', '10000000000'), isNull);
+  });
+
+  test('ended one_time workspaces are not visible on home', () {
+    const ended = Workspace(
+      id: 'ws-old',
+      name: 'Old Party',
+      kind: WorkspaceKind.oneTime,
+      activeMonth: '2024-01',
+      budgetAmount: '20.00',
+      spentAmount: '0.00',
+      remainingBudget: '20.00',
+      inviteCode: 'OLD123',
+      billingCycle: '2024-01',
+    );
+    const current = Workspace(
+      id: 'ws-now',
+      name: 'Party',
+      kind: WorkspaceKind.oneTime,
+      activeMonth: '2026-11',
+      budgetAmount: '20.00',
+      spentAmount: '0.00',
+      remainingBudget: '20.00',
+      inviteCode: 'NOW123',
+      billingCycle: '2026-11',
+    );
+    final now = DateTime.utc(2026, 11, 15);
+    expect(ended.isVisibleOnHome(now), isFalse);
+    expect(current.isVisibleOnHome(now), isTrue);
+  });
+
   test('month stepper shifts YYYY-MM across year boundaries', () {
     expect(BillingCycle.shift('2026-12', 1), '2027-01');
     expect(BillingCycle.shift('2026-01', -1), '2025-12');

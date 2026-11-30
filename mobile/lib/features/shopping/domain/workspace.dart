@@ -58,6 +58,15 @@ class Workspace extends Equatable {
 
   bool get isRecurring => kind == WorkspaceKind.recurring;
 
+  /// Mirrors Go `IsVisibleOnHome`: recurring always; one_time only in its cycle.
+  bool isVisibleOnHome([DateTime? now]) {
+    if (kind == WorkspaceKind.recurring) return true;
+    final month = activeMonth;
+    if (month == null || month.isEmpty) return false;
+    final clock = now ?? DateTime.now().toUtc();
+    return month == BillingCycle.fromDate(clock);
+  }
+
   /// Share of the budget already spent, clamped to 0–1.
   double get spentFraction {
     final budget = Decimals.moneyToCents(budgetAmount);

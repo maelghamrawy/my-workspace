@@ -50,7 +50,7 @@ func main() {
 	notifier := firebase.NewNotifier(ctx)
 	notifyUC := usecase.NewNotifyUsecase(wsRepo, notifier)
 	authUC := usecase.NewAuthUsecase(userRepo, jwtMgr)
-	wsUC := usecase.NewWorkspaceUsecase(wsRepo)
+	wsUC := usecase.NewWorkspaceUsecase(wsRepo, hub)
 	stapleUC := usecase.NewStapleUsecase(stapleRepo, wsRepo, hub)
 	orderUC := usecase.NewOrderUsecase(orderRepo, wsRepo, hub).WithNotify(notifyUC)
 	reportUC := usecase.NewReportUsecase(orderRepo)

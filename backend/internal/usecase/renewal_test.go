@@ -32,6 +32,10 @@ func TestRenewalIdempotentAndShortMonth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	token := "test-fcm-token"
+	if _, err := userRepo.Update(ctx, user.ID, repository.UpdateUserInput{FCMToken: &token}); err != nil {
+		t.Fatal(err)
+	}
 	day := int16(31)
 	ws, err := wsRepo.Create(ctx, "Monthly", domain.WorkspaceRecurring, &day, nil, "100.00", user.ID)
 	if err != nil {
@@ -98,7 +102,7 @@ func setupUsecasePool(t *testing.T) (*pgxpool.Pool, func()) {
 	t.Helper()
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://myworkspace:myworkspace@localhost:5432/myworkspace?sslmode=disable"
+		dbURL = "postgres://myworkspace:myworkspace@localhost:5433/myworkspace?sslmode=disable"
 	}
 	ctx := context.Background()
 	pool, err := repository.NewPool(ctx, dbURL)

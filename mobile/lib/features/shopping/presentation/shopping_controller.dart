@@ -173,7 +173,10 @@ class ShoppingController extends Notifier<ShoppingState> {
 
   Future<Workspace> createWorkspace(WorkspaceDraft draft) async {
     final created = await _repo.createWorkspace(draft);
-    state = state.copyWith(home: [created, ...state.home], homeLoaded: true);
+    final home = created.isVisibleOnHome()
+        ? [created, ...state.home]
+        : state.home;
+    state = state.copyWith(home: home, homeLoaded: true);
     await _syncSockets(state.home.map((workspace) => workspace.id));
     return created;
   }
@@ -181,7 +184,8 @@ class ShoppingController extends Notifier<ShoppingState> {
   Future<Workspace> joinWorkspace(String inviteCode) async {
     final joined = await _repo.joinWorkspace(inviteCode);
     final rest = [for (final item in state.home) if (item.id != joined.id) item];
-    state = state.copyWith(home: [joined, ...rest], homeLoaded: true);
+    final home = joined.isVisibleOnHome() ? [joined, ...rest] : rest;
+    state = state.copyWith(home: home, homeLoaded: true);
     await _syncSockets(state.home.map((workspace) => workspace.id));
     return joined;
   }

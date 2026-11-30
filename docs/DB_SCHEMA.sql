@@ -24,7 +24,7 @@ CREATE TABLE users (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email           TEXT NOT NULL,
     password_hash   TEXT NOT NULL,
-    display_name    TEXT NOT NULL CHECK (char_length(trim(display_name)) BETWEEN 1 AND 80),
+    display_name    TEXT NOT NULL DEFAULT '' CHECK (char_length(trim(display_name)) <= 80),
     locale          locale_code NOT NULL DEFAULT 'en-US',
     theme           theme_preference NOT NULL DEFAULT 'system',
     fcm_token       TEXT,
