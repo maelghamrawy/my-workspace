@@ -1,0 +1,92 @@
+{
+  "app": {
+    "name": "Bayt",
+    "tagline": "Grocery & Pantry Tracker"
+  },
+  "common": {
+    "continue": "Continue",
+    "skip": "Skip",
+    "save": "Save",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "loading": "Loading…",
+    "or": "or",
+    "comingSoon": "Coming soon"
+  },
+  "nav": {
+    "workspaces": "Workspaces",
+    "pending": "Pending",
+    "reports": "Reports",
+    "settings": "Settings"
+  },
+  "onboarding": {
+    "slide1Title": "Shop smarter together",
+    "slide1Body": "Share a household workspace and keep every grocery run in sync.",
+    "slide2Title": "Track your pantry",
+    "slide2Body": "Save staples once and let them return to your list every month.",
+    "slide3Title": "Stay within budget",
+    "slide3Body": "See what you spent and what is left, workspace by workspace.",
+    "getStarted": "Get started"
+  },
+  "auth": {
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Sign in to continue to your workspaces.",
+    "registerTitle": "Create your account",
+    "registerSubtitle": "Start tracking groceries with your household.",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "noAccount": "New here?",
+    "haveAccount": "Already have an account?",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordShort": "Use at least 8 characters.",
+    "passwordMismatch": "Passwords do not match.",
+    "required": "This field is required.",
+    "sessionExpired": "Your session expired. Please sign in again."
+  },
+  "nameSetup": {
+    "title": "How should we call you?",
+    "subtitle": "This name is shown to the people in your workspaces.",
+    "label": "Display name",
+    "hint": "e.g. Sam"
+  },
+  "home": {
+    "greeting": "Hello, {name}",
+    "greetingNoName": "Hello",
+    "subtitle": "Your workspaces",
+    "emptyTitle": "No workspaces yet",
+    "emptyBody": "Workspaces will appear here once you create or join one."
+  },
+  "pending": {
+    "title": "Pending orders",
+    "emptyBody": "Items you still need to buy will show up here."
+  },
+  "reports": {
+    "title": "Reports",
+    "emptyBody": "Monthly spending reports will show up here."
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageArabic": "العربية",
+    "languageEnglish": "English",
+    "theme": "Appearance",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "account": "Account",
+    "signOut": "Sign out"
+  },
+  "errors": {
+    "network": "Cannot reach the server. Check your connection.",
+    "unauthorized": "Email or password is incorrect.",
+    "validation": "Please check the information you entered.",
+    "forbidden": "You do not have access to this resource.",
+    "notFound": "We could not find what you were looking for.",
+    "conflict": "This already exists.",
+    "server": "Something went wrong on our side. Try again.",
+    "unknown": "Something went wrong."
+  }
+}
