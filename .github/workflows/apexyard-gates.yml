@@ -1,0 +1,126 @@
+name: ApexYard Gates
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  pr-title-check:
+    name: Check PR Title Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR title format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Checking PR title: $PR_TITLE"
+          
+          # ApexYard convention: type(#ISSUE): description
+          # Examples: feat(#42): add CSV export, fix(#58): resolve timeout
+          
+          if echo "$PR_TITLE" | grep -qE '^(feat|fix|refactor|docs|test|chore|perf|style|ci|build)(\(#[0-9]+\))?: .+'; then
+            echo "✅ PR title follows ApexYard convention"
+            exit 0
+          else
+            echo "❌ PR title does NOT follow ApexYard convention"
+            echo ""
+            echo "Expected format: type(#ISSUE): description"
+            echo "Examples:"
+            echo "  - feat(#42): add CSV export to reports"
+            echo "  - fix(#58): resolve login timeout"
+            echo "  - refactor(#73): extract workspace service"
+            echo ""
+            echo "Types: feat, fix, refactor, docs, test, chore, perf, style, ci, build"
+            echo ""
+            echo "See: docs/APEXYARD_INTEGRATION.md"
+            exit 1
+          fi
+
+  branch-name-check:
+    name: Check Branch Name Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name format
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          echo "Checking branch name: $BRANCH_NAME"
+          
+          # ApexYard convention: {type}/{GH-ISSUE}-{description}
+          # Examples: feature/GH-42-csv-export, fix/GH-58-login-timeout
+          
+          if echo "$BRANCH_NAME" | grep -qE '^(feature|fix|refactor|docs|test|chore|perf|style|ci|build)/(GH-)?[0-9]+-[a-z0-9-]+$'; then
+            echo "✅ Branch name follows ApexYard convention"
+            exit 0
+          else
+            echo "⚠️  Branch name does NOT follow ApexYard convention (warning only)"
+            echo ""
+            echo "Expected format: {type}/{GH-ISSUE}-{description}"
+            echo "Examples:"
+            echo "  - feature/GH-42-csv-export"
+            echo "  - fix/GH-58-login-timeout"
+            echo "  - refactor/GH-73-workspace-service"
+            echo ""
+            echo "Types: feature, fix, refactor, docs, test, chore, perf, style, ci, build"
+            echo ""
+            echo "See: docs/APEXYARD_INTEGRATION.md"
+            # Don't fail on branch name - just warn
+            exit 0
+          fi
+
+  issue-reference-check:
+    name: Check Issue Reference
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check issue reference in PR body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Checking for issue reference..."
+          
+          # Check if PR title or body references an issue
+          if echo "$PR_TITLE $PR_BODY" | grep -qE '#[0-9]+|GH-[0-9]+'; then
+            echo "✅ PR references a GitHub issue"
+            exit 0
+          else
+            echo "⚠️  PR does not reference a GitHub issue (warning only)"
+            echo ""
+            echo "ApexYard convention: Every change should have an issue"
+            echo "Reference format: #42 or GH-42"
+            echo ""
+            echo "See: docs/APEXYARD_INTEGRATION.md"
+            # Don't fail - just warn
+            exit 0
+          fi
+
+  conventions-summary:
+    name: ApexYard Conventions Summary
+    runs-on: ubuntu-latest
+    needs: [pr-title-check, branch-name-check, issue-reference-check]
+    if: always()
+    steps:
+      - name: Show conventions
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "📋 ApexYard Conventions Summary"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+          echo "✅ Core conventions:"
+          echo "  • Ticket-first: Create GitHub issue before coding"
+          echo "  • Branch: {type}/{GH-ISSUE}-{description}"
+          echo "  • PR title: type(#ISSUE): description"
+          echo "  • Explicit staging: Never use 'git add -A'"
+          echo "  • Tests required before merge"
+          echo "  • Code review required"
+          echo ""
+          echo "📚 Documentation:"
+          echo "  • Full guide: docs/APEXYARD_INTEGRATION.md"
+          echo "  • Entry point: AGENTS.md"
+          echo "  • Cursor rules: .cursor/rules/apexyard.mdc"
+          echo ""
+          echo "🔗 Learn more:"
+          echo "  • https://apexyard.ai"
+          echo "  • https://github.com/me2resh/apexyard"
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

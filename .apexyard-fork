@@ -1,0 +1,7 @@
+# ApexYard Fork Marker
+# This file indicates ApexYard conventions are in use
+
+mode: embedded
+upstream: https://github.com/me2resh/apexyard
+version: v5.10.0
+project: my-workspace

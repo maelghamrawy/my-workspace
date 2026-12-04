@@ -1,0 +1,63 @@
+---
+alwaysApply: true
+---
+
+# ApexYard Governance Integration
+
+This project follows ApexYard governance conventions for AI-assisted development.
+
+**ApexYard** is an SDLC framework that adds gates, reviews, and records to each change.
+Learn more: https://apexyard.ai / https://github.com/me2resh/apexyard
+
+## Core Principles
+
+- **Ticket-first**: Every code change must be associated with a GitHub issue
+- **Branch naming**: Use `{type}/{ISSUE-ID}-{description}` format (e.g., `feature/GH-42-csv-export`)
+- **PR titles**: Use `type(#ISSUE): description` format (e.g., `feat(#42): add CSV export`)
+- **Commit messages**: Clear, descriptive commits with references to issues
+- **Code review**: All PRs require review before merging
+- **Testing**: Tests must pass before merging
+- **Documentation**: Keep docs updated with code changes
+
+## Key Conventions
+
+### Git Workflow
+
+1. Create a GitHub issue for the work
+2. Create a feature branch: `{type}/{GH-ISSUE}-{description}`
+   - Types: `feature`, `fix`, `refactor`, `docs`, `test`, `chore`
+3. Make changes with clear commits
+4. Open PR with title: `type(#ISSUE): description`
+5. Ensure tests pass
+6. Get code review
+7. Merge when approved
+
+### Never Do
+
+- Push directly to `main`
+- Use `git add -A` or `git add .` (stage files explicitly)
+- Commit secrets or credentials
+- Merge without review
+- Skip tests
+
+## Documentation
+
+For detailed workflows and integration setup, see `docs/APEXYARD_INTEGRATION.md`.
+
+For upstream ApexYard documentation:
+- Main docs: https://github.com/me2resh/apexyard/tree/main/docs
+- Cursor adapter: https://github.com/me2resh/apexyard/blob/main/docs/cursor-adapter.md
+- Getting started: https://github.com/me2resh/apexyard/blob/main/docs/getting-started.md
+
+## Project-Specific Notes
+
+This is a **My Workspace (Bayt)** project:
+- **Backend**: Go API + cron worker
+- **Mobile**: Flutter app
+- **Database**: PostgreSQL
+
+When working on this project:
+- Backend tests require PostgreSQL running (see `backend/README.md`)
+- Flutter: run `flutter analyze` and `flutter test` before committing
+- API changes: update `docs/API_CONTRACT.md`
+- Database changes: create migration in `backend/migrations/`

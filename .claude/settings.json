@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "description": "ApexYard integration for my-workspace project",
+  "apexyard": {
+    "enabled": true,
+    "mode": "embedded",
+    "upstream": "https://github.com/me2resh/apexyard",
+    "version": "v5.10.0",
+    "note": "This project uses ApexYard conventions without being an ops fork. See docs/APEXYARD_INTEGRATION.md for details."
+  },
+  "hooks": {
+    "_comment": "ApexYard hooks are not mechanically enforced in embedded mode. They serve as conventions. For full enforcement, consider setting up an ApexYard ops fork.",
+    "reference": "https://github.com/me2resh/apexyard/tree/main/.claude/hooks"
+  },
+  "rules": {
+    "_comment": "Core ApexYard rules apply as conventions. See .cursor/rules/apexyard.mdc and AGENTS.md.",
+    "ticketFirst": true,
+    "branchNaming": "{type}/{GH-ISSUE}-{description}",
+    "prTitleFormat": "type(#ISSUE): description",
+    "noDirectMainPush": true,
+    "noGitAddAll": true,
+    "testBeforeCommit": true,
+    "reviewRequired": true
+  },
+  "project": {
+    "name": "my-workspace",
+    "type": "multi-part",
+    "components": [
+      "backend (Go)",
+      "mobile (Flutter)"
+    ],
+    "mainBranch": "main"
+  }
+}

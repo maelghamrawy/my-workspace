@@ -1,0 +1,93 @@
+# ApexYard Project Configuration
+# This file configures ApexYard conventions for the my-workspace project
+
+version: "1.0"
+mode: embedded  # Not an ops fork, using ApexYard conventions in-place
+
+project:
+  name: my-workspace
+  description: "Collaborative household shopping, monthly budget, and product consumption tracker"
+  repository: maelghamrawy/my-workspace
+  main_branch: main
+  
+company:
+  name: Personal Project
+  team_size: small
+  
+tech_stack:
+  backend:
+    language: Go
+    version: "1.26+"
+    frameworks:
+      - Gin
+      - pgx
+      - gorilla/websocket
+    testing: "go test"
+    linting: "go vet"
+    
+  mobile:
+    language: Dart
+    framework: Flutter
+    version: "3.50+"
+    state_management: Riverpod
+    routing: go_router
+    testing: "flutter test"
+    linting: "flutter analyze"
+    
+  database:
+    type: PostgreSQL
+    version: "16"
+    
+conventions:
+  branch_naming: "{type}/{GH-ISSUE}-{description}"
+  pr_title_format: "type(#ISSUE): description"
+  commit_format: "type: subject"
+  
+  branch_types:
+    - feature
+    - fix
+    - refactor
+    - docs
+    - test
+    - chore
+    
+quality_standards:
+  test_coverage_target: 80
+  require_tests: true
+  require_linting: true
+  require_code_review: true
+  
+  backend_checks:
+    - go vet ./...
+    - go test ./...
+    
+  mobile_checks:
+    - flutter analyze
+    - flutter test
+
+documentation:
+  architecture: docs/ARCHITECTURE.md
+  api_contract: docs/API_CONTRACT.md
+  db_schema: docs/DB_SCHEMA.sql
+  apexyard_integration: docs/APEXYARD_INTEGRATION.md
+
+glossary:
+  workspace: "Shared household budget and shopping context"
+  recurring_workspace: "Repeats each month on renewal_day (1–31)"
+  one_time_workspace: "Active for one active_month, then hidden from Home"
+  staple: "Recurring template item. Exists only on recurring workspaces"
+  order: "Concrete line item in a billing_cycle"
+  billing_cycle: "Month key YYYY-MM that scopes pending and purchased orders"
+  unified_pending_orders: "Cross-workspace list of all status = pending orders"
+  invite_code: "Join token. Join grants full read/write/edit/purchase access"
+
+apexyard:
+  upstream: https://github.com/me2resh/apexyard
+  version: v5.10.0
+  documentation: https://apexyard.ai
+  integration_mode: embedded
+  mechanical_enforcement: false
+  notes: >
+    This project follows ApexYard conventions without being an ops fork.
+    For full mechanical enforcement, consider setting up an ApexYard ops fork
+    and registering this project there.
