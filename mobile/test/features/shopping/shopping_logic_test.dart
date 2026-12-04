@@ -35,15 +35,23 @@ void main() {
     expect(Decimals.lineTotalCents('2.000', '12.50'), 2500);
   });
 
-  test('money and quantity reject values beyond NUMERIC(12,*)', () {
+  test('decimals.dart overflow caps reject values beyond NUMERIC(12,*)', () {
+    // Preserved from Go maxMoney / maxQuantity — used by SupabaseShoppingRepository.
+    expect(Decimals.maxMoneyCents, 999999999999);
+    expect(Decimals.maxQuantityMilli, 999999999999);
     expect(Decimals.moneyToCents('10000000000'), isNull);
     expect(Decimals.moneyToCents('9999999999.99'), isNotNull);
     expect(Decimals.quantityToMilli('1000000000'), isNull);
     expect(Decimals.quantityToMilli('999999999.999'), isNotNull);
     expect(PurchaseAmounts.tryParse('1', '10000000000'), isNull);
+    // Product of legal maxes may exceed the money column; callers (including
+    // SupabaseShoppingRepository) must clamp with maxMoneyCents.
+    final oversized = Decimals.lineTotalCents('999999999.999', '9999999999.99');
+    expect(oversized, isNotNull);
+    expect(oversized! > Decimals.maxMoneyCents, isTrue);
   });
 
-  test('ended one_time workspaces are not visible on home', () {
+  test('ended one_time workspaces are not visible on home (optimistic gating)', () {
     const ended = Workspace(
       id: 'ws-old',
       name: 'Old Party',

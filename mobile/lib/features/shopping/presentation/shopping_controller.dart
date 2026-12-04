@@ -229,7 +229,12 @@ class ShoppingController extends Notifier<ShoppingState> {
       home: [for (final item in state.home) if (item.id != id) item],
       details: details,
     );
-    ref.read(wsClientProvider).unsubscribeWorkspace(id);
+    final realtimeService = ref.read(supabaseRealtimeServiceProvider);
+    if (realtimeService != null) {
+      realtimeService.unsubscribeWorkspace(id);
+    } else {
+      ref.read(wsClientProvider).unsubscribeWorkspace(id);
+    }
   }
 
   Future<ShopOrder> createOrder({

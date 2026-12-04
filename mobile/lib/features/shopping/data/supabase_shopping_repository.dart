@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../../core/network/app_exception.dart';
 import '../domain/billing_cycle.dart';
+import '../domain/decimals.dart';
 import '../domain/json_values.dart';
 import '../domain/shop_order.dart';
 import '../domain/shopping_repository.dart';
@@ -514,19 +515,24 @@ class SupabaseShoppingRepository implements ShoppingRepository {
       final status = order['status'];
       if (status == 'purchased') {
         purchasedCount++;
-        final qty = order['quantity'];
-        final price = order['unit_price'];
-        if (qty is num && price is num) {
-          final total = (qty * price * 100).round();
-          spentCents += total;
+        final lineCents = Decimals.lineTotalCents(
+          order['quantity']?.toString() ?? '',
+          order['unit_price']?.toString() ?? '',
+        );
+        if (lineCents != null) {
+          // Cap accumulated spend at NUMERIC(12, 2) so overflow never wraps.
+          final next = spentCents + lineCents;
+          spentCents = next > Decimals.maxMoneyCents
+              ? Decimals.maxMoneyCents
+              : next;
         }
       } else if (status == 'pending') {
         pendingCount++;
       }
     }
 
-    final budgetAmount = workspace['budget_amount'];
-    final budgetCents = budgetAmount is num ? (budgetAmount * 100).round() : 0;
+    final budgetText = workspace['budget_amount']?.toString() ?? '0.00';
+    final budgetCents = Decimals.moneyToCents(budgetText) ?? 0;
     final remainingCents = budgetCents - spentCents;
 
     return Workspace(
@@ -537,9 +543,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           : WorkspaceKind.recurring,
       renewalDay: jsonInt(workspace['renewal_day']),
       activeMonth: jsonStringOrNull(workspace['active_month']),
-      budgetAmount: _centsToMoney(budgetCents),
-      spentAmount: _centsToMoney(spentCents),
-      remainingBudget: _centsToMoney(remainingCents),
+      budgetAmount: Decimals.centsToMoney(budgetCents),
+      spentAmount: Decimals.centsToMoney(spentCents),
+      remainingBudget: Decimals.centsToMoney(remainingCents),
       inviteCode: jsonString(workspace['invite_code']),
       billingCycle: billingCycle,
       pendingCount: pendingCount,
@@ -548,25 +554,17 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     );
   }
 
-  String _centsToMoney(int cents) {
-    final negative = cents < 0;
-    final abs = cents.abs();
-    final whole = abs ~/ 100;
-    final frac = (abs % 100).toString().padLeft(2, '0');
-    return '${negative ? '-' : ''}$whole.$frac';
-  }
-
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
     } on AppException {
       rethrow;
     } on sb.AuthException catch (e) {
-      throw _mapAuthException(e);
+      throw mapAuthException(e);
     } on sb.PostgrestException catch (e) {
-      throw _mapPostgrestException(e);
+      throw mapPostgrestException(e);
     } on sb.FunctionException catch (e) {
-      throw _mapFunctionException(e);
+      throw mapFunctionException(e);
     } catch (e) {
       throw AppException(
         type: AppExceptionType.unknown,
@@ -576,37 +574,46 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     }
   }
 
-  AppException _mapAuthException(sb.AuthException e) {
+  /// Maps a Supabase [sb.AuthException] to [AppException].
+  static AppException mapAuthException(sb.AuthException e) {
     final status = int.tryParse(e.statusCode ?? '');
     final code = e.code ?? 'auth_error';
     return AppException(
-      type: status != null ? AppException.typeForStatus(status) : AppExceptionType.unauthorized,
+      type: status != null
+          ? AppException.typeForStatus(status)
+          : AppExceptionType.unauthorized,
       code: code,
       message: e.message,
       statusCode: status,
     );
   }
 
-  AppException _mapPostgrestException(sb.PostgrestException e) {
+  /// Maps a Supabase [sb.PostgrestException] to [AppException].
+  static AppException mapPostgrestException(sb.PostgrestException e) {
     final code = e.code ?? 'postgrest_error';
+    final lowerMessage = e.message.toLowerCase();
     final AppExceptionType type;
-    switch (code) {
-      case '23505':
-        type = AppExceptionType.conflict;
-      case '42501':
-        type = AppExceptionType.forbidden;
-      case 'PGRST116':
-        type = AppExceptionType.notFound;
-      case '22P02':
-      case '23514':
-      case '23502':
-      case '22023':
-      case '22003':
-      case 'P0001':
-      case 'P0002':
-        type = AppExceptionType.validation;
-      default:
-        type = AppExceptionType.server;
+    if (lowerMessage.contains('staples are allowed only on recurring')) {
+      type = AppExceptionType.validation;
+    } else {
+      switch (code) {
+        case '23505':
+          type = AppExceptionType.conflict;
+        case '42501':
+          type = AppExceptionType.forbidden;
+        case 'PGRST116':
+          type = AppExceptionType.notFound;
+        case '22P02':
+        case '23514':
+        case '23502':
+        case '22023':
+        case '22003':
+        case 'P0001':
+        case 'P0002':
+          type = AppExceptionType.validation;
+        default:
+          type = AppExceptionType.server;
+      }
     }
 
     return AppException(
@@ -616,7 +623,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     );
   }
 
-  AppException _mapFunctionException(sb.FunctionException e) {
+  /// Maps a Supabase [sb.FunctionException] to [AppException].
+  static AppException mapFunctionException(sb.FunctionException e) {
     return AppException(
       type: AppException.typeForStatus(e.status),
       code: 'function_error',
