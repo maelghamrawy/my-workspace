@@ -224,6 +224,7 @@ Future<void> pumpScreen(
   WidgetTester tester,
   Widget screen, {
   Locale locale = AppLocales.english,
+  ThemeMode themeMode = ThemeMode.light,
   FakeAuthRepository? repo,
   ShoppingRepository? shopping,
   ReportsRepository? reports,
@@ -255,7 +256,19 @@ Future<void> pumpScreen(
             localizationsDelegates: appLocalizationsDelegates(context),
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            theme: AppTheme.light(useGoogleFonts: false),
+            themeMode: themeMode,
+            theme: AppTheme.light(
+              locale: locale,
+              useGoogleFonts: false,
+            ),
+            darkTheme: AppTheme.dark(
+              locale: locale,
+              useGoogleFonts: false,
+            ),
+            builder: (context, child) => Directionality(
+              textDirection: AppLocales.directionOf(locale),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

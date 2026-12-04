@@ -120,7 +120,12 @@ class OnDeviceReportExporter {
         ? '(لا توجد دورات مشتراة في النطاق)'
         : '(no purchased cycles in range)';
 
+    // Title/subject land in the PDF Info dict (plain ASCII) so tests can
+    // assert RTL vs LTR layout and the embedded IBM Plex Sans Arabic font.
     final doc = pw.Document(
+      title: arabic ? 'Bayt Monthly Report (RTL)' : 'Bayt Monthly Report (LTR)',
+      author: 'Bayt',
+      subject: 'IBMPlexSansArabic',
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
     );
 

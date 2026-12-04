@@ -167,6 +167,8 @@ Release / CI builds should pass the same dart-defines (see `.github/workflows/io
 
 Use `.github/workflows/ios-build.yml` on `macos-latest` runners. Configure the secrets listed in that file's header (certificate `.p12`, provisioning profile, App Store Connect API key — **by secret name only**).
 
+**Triggers (CI-safe):** `workflow_dispatch` (manual) and pushes of tags matching `ios-v*` only. It does **not** run on ordinary pushes/PRs to `supabase` or `main`. If Apple secrets are missing when it does run, signing/build steps are skipped with a notice instead of failing the job.
+
 Manual owner steps:
 
 1. Apple Developer Program membership + App Store Connect app record.

@@ -42,8 +42,17 @@ flutter:
   assets:
     - assets/translations/
     - assets/fonts/
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
 
 dependency_overrides:
+  # excel 4.x pins archive/xml/equatable below what pdf 3.12+ wants; override
+  # so both on-device exporters resolve together.
   equatable: ^3.0.0
   archive: 3.6.1
   image: 4.3.0

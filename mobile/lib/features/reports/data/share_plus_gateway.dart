@@ -7,17 +7,22 @@ import 'package:share_plus/share_plus.dart';
 import '../domain/report_models.dart';
 import '../domain/reports_repository.dart';
 
+/// Invokes the platform share sheet. Injectable for unit tests.
+typedef ReportShareInvoker = Future<void> Function(ShareParams params);
+
 /// Writes the export to a temp file, then opens the platform share sheet.
 class SharePlusReportGateway implements ReportShareGateway {
   SharePlusReportGateway({
     Future<Directory> Function()? temporaryDirectory,
-    SharePlus? sharePlus,
-  })  : _temporaryDirectory =
-            temporaryDirectory ?? getTemporaryDirectory,
-        _sharePlus = sharePlus ?? SharePlus.instance;
+    ReportShareInvoker? share,
+  })  : _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+        _share = share ?? _defaultShare;
 
   final Future<Directory> Function() _temporaryDirectory;
-  final SharePlus _sharePlus;
+  final ReportShareInvoker _share;
+
+  static Future<void> _defaultShare(ShareParams params) =>
+      SharePlus.instance.share(params);
 
   @override
   Future<void> share(ReportFile file) async {
@@ -27,7 +32,7 @@ class SharePlusReportGateway implements ReportShareGateway {
     final diskFile = File(path);
     await diskFile.writeAsBytes(Uint8List.fromList(file.bytes), flush: true);
 
-    await _sharePlus.share(
+    await _share(
       ShareParams(
         files: [
           XFile(
