@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/network_providers.dart';
+import '../../../core/realtime/realtime_providers.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/supabase/supabase_provider.dart';
 import '../../../core/ws/ws_event.dart';
 import '../../../core/ws/ws_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../data/shopping_repository_impl.dart';
+import '../data/supabase_shopping_repository.dart';
 import '../domain/billing_cycle.dart';
 import '../domain/shop_order.dart';
 import '../domain/shopping_repository.dart';
@@ -14,7 +17,13 @@ import '../domain/workspace.dart';
 import 'shopping_state.dart';
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(
-  (ref) => ShoppingRepositoryImpl(dio: ref.watch(dioProvider)),
+  (ref) {
+    final supabaseClient = ref.watch(supabaseClientProvider);
+    if (supabaseClient != null) {
+      return SupabaseShoppingRepository(client: supabaseClient);
+    }
+    return ShoppingRepositoryImpl(dio: ref.watch(dioProvider));
+  },
 );
 
 class ShoppingController extends Notifier<ShoppingState> {
@@ -22,16 +31,24 @@ class ShoppingController extends Notifier<ShoppingState> {
 
   @override
   ShoppingState build() {
-    final subscription = ref.watch(wsClientProvider).events.listen((event) {
-      if (!ref.mounted) return;
-      state = state.applyEvent(event);
-      _refreshAfter(event);
-    });
-    ref.onDispose(subscription.cancel);
+    final realtimeService = ref.watch(supabaseRealtimeServiceProvider);
+    final wsClient = realtimeService == null ? ref.watch(wsClientProvider) : null;
+
+    final eventStream = realtimeService?.events ?? wsClient?.events;
+    if (eventStream != null) {
+      final subscription = eventStream.listen((event) {
+        if (!ref.mounted) return;
+        state = state.applyEvent(event);
+        _refreshAfter(event);
+      });
+      ref.onDispose(subscription.cancel);
+    }
+
     ref.listen(authControllerProvider, (previous, next) {
       if (previous?.isAuthenticated == true && !next.isAuthenticated) {
         state = const ShoppingState();
-        ref.read(wsClientProvider).disconnect();
+        realtimeService?.disconnect();
+        wsClient?.disconnect();
       }
     });
     return const ShoppingState();
@@ -212,7 +229,12 @@ class ShoppingController extends Notifier<ShoppingState> {
       home: [for (final item in state.home) if (item.id != id) item],
       details: details,
     );
-    ref.read(wsClientProvider).unsubscribeWorkspace(id);
+    final realtimeService = ref.read(supabaseRealtimeServiceProvider);
+    if (realtimeService != null) {
+      realtimeService.unsubscribeWorkspace(id);
+    } else {
+      ref.read(wsClientProvider).unsubscribeWorkspace(id);
+    }
   }
 
   Future<ShopOrder> createOrder({
@@ -370,23 +392,36 @@ class ShoppingController extends Notifier<ShoppingState> {
   }
 
   Future<void> _syncSockets(Iterable<String> ids) async {
-    final client = ref.read(wsClientProvider);
-    final tokens = await ref.read(tokenStoreProvider).read();
-    if (!ref.mounted) return;
-    if (tokens != null && !client.isConnected) {
-      try {
-        await client.connect(tokens.accessToken);
-      } on Object {
-        // Live updates resume on the next successful connect.
+    final realtimeService = ref.read(supabaseRealtimeServiceProvider);
+    if (realtimeService != null) {
+      // Use Supabase Realtime
+      final next = ids.toSet();
+      for (final id in realtimeService.subscribedWorkspaces.difference(next)) {
+        realtimeService.unsubscribeWorkspace(id);
       }
-    }
-    if (!ref.mounted) return;
-    final next = ids.toSet();
-    for (final id in client.subscribedWorkspaces.difference(next)) {
-      client.unsubscribeWorkspace(id);
-    }
-    for (final id in next) {
-      client.subscribeWorkspace(id);
+      for (final id in next) {
+        realtimeService.subscribeWorkspace(id);
+      }
+    } else {
+      // Fall back to WebSocket client
+      final client = ref.read(wsClientProvider);
+      final tokens = await ref.read(tokenStoreProvider).read();
+      if (!ref.mounted) return;
+      if (tokens != null && !client.isConnected) {
+        try {
+          await client.connect(tokens.accessToken);
+        } on Object {
+          // Live updates resume on the next successful connect.
+        }
+      }
+      if (!ref.mounted) return;
+      final next = ids.toSet();
+      for (final id in client.subscribedWorkspaces.difference(next)) {
+        client.unsubscribeWorkspace(id);
+      }
+      for (final id in next) {
+        client.subscribeWorkspace(id);
+      }
     }
   }
 
