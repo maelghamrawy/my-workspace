@@ -5,16 +5,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/l10n/app_locales.dart';
+import 'core/notifications/push_notification_service.dart';
 import 'core/storage/prefs_store.dart';
 import 'core/storage/storage_providers.dart';
-
-// Firebase is intentionally not wired yet. A later ticket adds
-// `firebase_options.dart` and `Firebase.initializeApp(...)` here.
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+
+  // Safely initialize Firebase Core; degrades to a no-op if native config
+  // files are not present in this environment.
+  final pushNotificationService = PushNotificationService();
+  await pushNotificationService.initialize();
 
   runApp(
     EasyLocalization(
@@ -25,6 +28,9 @@ Future<void> main() async {
       child: ProviderScope(
         overrides: [
           prefsStoreProvider.overrideWithValue(PrefsStore(prefs)),
+          pushNotificationServiceProvider.overrideWithValue(
+            pushNotificationService,
+          ),
         ],
         child: const App(),
       ),
