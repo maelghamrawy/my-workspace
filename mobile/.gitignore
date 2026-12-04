@@ -27,6 +27,11 @@ migrate_working_dir/
 .env
 **/.env
 
+# Firebase / FCM native config (download per-developer; never commit production keys)
+# Paths covered: ios/Runner/GoogleService-Info.plist, android/app/google-services.json
+**/GoogleService-Info.plist
+**/google-services.json
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
