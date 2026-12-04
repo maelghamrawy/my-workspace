@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_workspace/features/reports/data/on_device_report_exporter.dart';
 import 'package:my_workspace/features/reports/data/share_plus_gateway.dart';
 import 'package:my_workspace/features/reports/domain/report_models.dart';
+import 'package:pdf/src/pdf/font/bidi_utils.dart' as pdf_bidi;
 import 'package:share_plus/share_plus.dart';
 
 const _englishSummary = ReportSummary(
@@ -82,8 +83,14 @@ OnDeviceReportExporter _exporterFromDiskFonts() {
       File('assets/fonts/IBMPlexSansArabic-Regular.ttf').readAsBytesSync();
   final bold =
       File('assets/fonts/IBMPlexSansArabic-Bold.ttf').readAsBytesSync();
+  final latinRegular =
+      File('assets/fonts/IBMPlexSans-Regular.ttf').readAsBytesSync();
+  final latinBold =
+      File('assets/fonts/IBMPlexSans-Bold.ttf').readAsBytesSync();
   expect(regular.length, greaterThan(10 * 1024));
   expect(bold.length, greaterThan(10 * 1024));
+  expect(latinRegular.length, greaterThan(10 * 1024));
+  expect(latinBold.length, greaterThan(10 * 1024));
   // TrueType sfnt version 0x00010000
   expect(regular.take(4).toList(), [0x00, 0x01, 0x00, 0x00]);
   expect(bold.take(4).toList(), [0x00, 0x01, 0x00, 0x00]);
@@ -91,6 +98,10 @@ OnDeviceReportExporter _exporterFromDiskFonts() {
     loadRegularFont: () async =>
         ByteData.sublistView(Uint8List.fromList(regular)),
     loadBoldFont: () async => ByteData.sublistView(Uint8List.fromList(bold)),
+    loadLatinRegularFont: () async =>
+        ByteData.sublistView(Uint8List.fromList(latinRegular)),
+    loadLatinBoldFont: () async =>
+        ByteData.sublistView(Uint8List.fromList(latinBold)),
   );
 }
 
@@ -150,6 +161,49 @@ void _assertXlsxMatchesGoColumns(
   }
 }
 
+/// Extracts text with poppler's `pdftotext` when available (CI / local with
+/// poppler-utils). Returns null when the tool is missing so tests degrade.
+Future<String?> _pdftotext(List<int> pdfBytes) async {
+  final pdftotext = await Process.run('which', ['pdftotext']);
+  if (pdftotext.exitCode != 0) return null;
+
+  final dir = await Directory.systemTemp.createTemp('bayt-pdf-text-');
+  try {
+    final pdfPath = '${dir.path}/report.pdf';
+    await File(pdfPath).writeAsBytes(pdfBytes);
+    final result = await Process.run('pdftotext', ['-layout', pdfPath, '-']);
+    if (result.exitCode != 0) return null;
+    return result.stdout as String;
+  } finally {
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
+}
+
+/// Renders the first PDF page to a PNG via `pdftoppm` when available.
+Future<File?> _pdftoppmFirstPage(List<int> pdfBytes, String outPrefix) async {
+  final pdftoppm = await Process.run('which', ['pdftoppm']);
+  if (pdftoppm.exitCode != 0) return null;
+
+  final dir = await Directory.systemTemp.createTemp('bayt-pdf-png-');
+  final pdfPath = '${dir.path}/report.pdf';
+  await File(pdfPath).writeAsBytes(pdfBytes);
+  final result = await Process.run('pdftoppm', [
+    '-png',
+    '-r',
+    '150',
+    '-f',
+    '1',
+    '-l',
+    '1',
+    pdfPath,
+    '${dir.path}/$outPrefix',
+  ]);
+  if (result.exitCode != 0) return null;
+  final page = File('${dir.path}/$outPrefix-1.png');
+  if (!page.existsSync()) return null;
+  return page;
+}
+
 void main() {
   late OnDeviceReportExporter exporter;
 
@@ -163,18 +217,29 @@ void main() {
       for (final name in [
         'IBMPlexSansArabic-Regular.ttf',
         'IBMPlexSansArabic-Bold.ttf',
+        'IBMPlexSans-Regular.ttf',
+        'IBMPlexSans-Bold.ttf',
       ]) {
         final file = File('assets/fonts/$name');
         expect(file.existsSync(), isTrue, reason: name);
         final bytes = file.readAsBytesSync();
         expect(bytes.length, greaterThan(100000), reason: name);
         expect(bytes.take(4).toList(), [0x00, 0x01, 0x00, 0x00], reason: name);
-        expect(
-          ascii.decode(bytes, allowInvalid: true),
-          contains('IBM Plex Sans Arabic'),
-          reason: name,
-        );
       }
+      expect(
+        ascii.decode(
+          File('assets/fonts/IBMPlexSansArabic-Regular.ttf').readAsBytesSync(),
+          allowInvalid: true,
+        ),
+        contains('IBM Plex Sans Arabic'),
+      );
+      expect(
+        ascii.decode(
+          File('assets/fonts/IBMPlexSans-Regular.ttf').readAsBytesSync(),
+          allowInvalid: true,
+        ),
+        contains('IBM Plex Sans'),
+      );
     });
 
     testWidgets('fonts are loadable from the asset bundle', (tester) async {
@@ -182,8 +247,11 @@ void main() {
           await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf');
       final bold =
           await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf');
+      final latin =
+          await rootBundle.load('assets/fonts/IBMPlexSans-Regular.ttf');
       expect(regular.lengthInBytes, greaterThan(100000));
       expect(bold.lengthInBytes, greaterThan(100000));
+      expect(latin.lengthInBytes, greaterThan(100000));
 
       // Default exporter path uses rootBundle — must succeed in a Flutter binding.
       final fromAssets = OnDeviceReportExporter();
@@ -216,6 +284,76 @@ void main() {
           await exporter.exportPdf(_arabicSummary, arabic: false);
       expect(file.bytes, isNot(equals(english.bytes)));
       expect(_pdfAsLatin1(english.bytes), contains(r'Bayt Monthly Report \(LTR\)'));
+      // No legacy key=value body layout.
+      expect(text, isNot(contains('الميزانية=')));
+      expect(text, isNot(contains('budget=')));
+    });
+
+    test(
+      'Arabic PDF text layer has shaped title in logical order (not double-reversed)',
+      () async {
+        const title = 'التقرير الشهري';
+        final once = pdf_bidi.logicalToVisual(title);
+        final twice = pdf_bidi.logicalToVisual(once);
+        expect(once, isNot(equals(twice)));
+
+        final file = await exporter.exportPdf(_arabicSummary, arabic: true);
+        final extracted = await _pdftotext(file.bytes);
+        expect(
+          extracted,
+          isNotNull,
+          reason: 'pdftotext (poppler-utils) is required for this assertion',
+        );
+
+        // Poppler wraps RTL runs in bidi isolates; strip them for matching.
+        final cleaned = extracted!.replaceAll(RegExp(r'[\u202A-\u202E]'), '');
+
+        // Double-applying logicalToVisual was the production bug (title rendered
+        // as reversed/unjoined glyphs like يرهشلا ريرقتلا). That twice-shaped
+        // sequence must not appear in the text layer.
+        expect(cleaned, isNot(contains(twice)));
+        expect(cleaned, isNot(contains('ﻳﺮﻫﺸﻼ')));
+        expect(cleaned, isNot(contains('ﺭﻳﺮﻗﺘﻼ')));
+
+        // pdftotext emits Arabic presentation forms in logical reading order.
+        // These joined forms are what a correct single-pass shape produces for
+        // "التقرير الشهري" / table headers (and would be missing under the bug).
+        expect(cleaned, contains('ﺍﻟﺘﻘﺮﻳﺮ'));
+        expect(cleaned, contains('ﺍﻟﺸﻬﺮﻱ'));
+        expect(cleaned, contains('ﺍﻟﻤﺴﺎﺣﺔ'));
+        expect(cleaned, contains('ﺍﻟﻤﻴﺰﺍﻧﻴﺔ'));
+        expect(cleaned, contains('ﺍﻟﻤﺼﺮﻭﻑ'));
+        expect(cleaned, contains('ﺍﻟﻄﻠﺒﺎﺕ'));
+        expect(cleaned, contains('ﻣﺸﺘﺮﻳﺎﺕ'));
+        expect(cleaned, contains('2026-11'));
+        expect(cleaned, contains('4000.00'));
+        // Dates must stay year-month (not flipped to 11-2026 by RTL bidi).
+        expect(cleaned, isNot(contains('11-2026')));
+      },
+    );
+
+    test('English PDF text layer keeps LTR table headers and values', () async {
+      final file = await exporter.exportPdf(_englishSummary, arabic: false);
+      final extracted = await _pdftotext(file.bytes);
+      expect(extracted, isNotNull);
+      expect(extracted, contains('Monthly Report'));
+      expect(extracted, contains('Workspace'));
+      expect(extracted, contains('Order Count'));
+      expect(extracted, contains('Groceries'));
+      expect(extracted, contains('4000.00'));
+      expect(extracted, isNot(contains('budget=')));
+    });
+
+    test('pdftoppm renders Arabic and English first pages', () async {
+      final arabic = await exporter.exportPdf(_arabicSummary, arabic: true);
+      final english = await exporter.exportPdf(_englishSummary, arabic: false);
+
+      final arPng = await _pdftoppmFirstPage(arabic.bytes, 'ar');
+      final enPng = await _pdftoppmFirstPage(english.bytes, 'en');
+      expect(arPng, isNotNull, reason: 'pdftoppm required for visual render');
+      expect(enPng, isNotNull);
+      expect(arPng!.lengthSync(), greaterThan(5 * 1024));
+      expect(enPng!.lengthSync(), greaterThan(5 * 1024));
     });
   });
 
