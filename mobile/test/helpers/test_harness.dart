@@ -53,6 +53,8 @@ class FakeAuthRepository implements AuthRepository {
   bool signedIn;
   AppUser user;
   String? lastFcmToken;
+  bool deleted = false;
+  Object? deleteError;
 
   @override
   Future<bool> hasTokens() async => signedIn;
@@ -104,6 +106,13 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async => signedIn = false;
+
+  @override
+  Future<void> deleteAccount() async {
+    if (deleteError != null) throw deleteError!;
+    deleted = true;
+    signedIn = false;
+  }
 }
 
 /// Loads translations from the asset bundle and prepares fake storage.

@@ -233,4 +233,31 @@ void main() {
     expect(repo.signedIn, isFalse);
     expect(find.byType(LoginScreen), findsOneWidget);
   });
+
+  testWidgets('delete account confirms, deletes, and navigates to login',
+      (tester) async {
+    final repo = FakeAuthRepository(signedIn: true);
+    await pumpApp(
+      tester,
+      repo: repo,
+      onboardingSeen: true,
+    );
+
+    await tester.tap(find.text('Settings'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings-delete-account')),
+      200,
+    );
+    await tester.tap(find.byKey(const Key('settings-delete-account')));
+    await settle(tester);
+
+    expect(find.text('Delete your account?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-confirm-delete-account')));
+    await settle(tester);
+
+    expect(repo.deleted, isTrue);
+    expect(repo.signedIn, isFalse);
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
 }

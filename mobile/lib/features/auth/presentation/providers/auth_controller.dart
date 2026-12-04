@@ -2,17 +2,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/network/network_providers.dart';
+import '../../../../core/notifications/push_notification_service.dart';
 import '../../../../core/storage/storage_providers.dart';
+import '../../../../core/supabase/supabase_provider.dart';
 import '../../data/auth_repository_impl.dart';
+import '../../data/supabase_auth_repository.dart';
 import '../../domain/auth_repository.dart';
 import 'auth_state.dart';
 
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => AuthRepositoryImpl(
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final supabaseClient = ref.watch(supabaseClientProvider);
+  if (supabaseClient != null) {
+    return SupabaseAuthRepository(
+      client: supabaseClient,
+      pushNotificationService: ref.watch(pushNotificationServiceProvider),
+    );
+  }
+  return AuthRepositoryImpl(
     dio: ref.watch(dioProvider),
     tokenStore: ref.watch(tokenStoreProvider),
-  ),
-);
+  );
+});
 
 /// Owns the session: bootstrap from stored tokens, login, register, sign out.
 class AuthController extends Notifier<AuthState> {
@@ -101,6 +111,13 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> signOut() async {
     await _repo.signOut();
+    state = const AuthState.unauthenticated();
+  }
+
+  /// Permanently deletes the current user's account and resets auth state.
+  /// Throws [AppException] on failure.
+  Future<void> deleteAccount() async {
+    await _repo.deleteAccount();
     state = const AuthState.unauthenticated();
   }
 }
