@@ -205,7 +205,11 @@
     "pushTitle": "Push notifications",
     "pushUnavailable": "Notifications stay off until Firebase is configured on this device.",
     "pushRegistered": "This device is registered for notifications.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountBody": "This will permanently delete your account and all associated data. This action cannot be undone.",
+    "deleteAccountConfirm": "Delete permanently"
   },
   "errors": {
     "network": "Cannot reach the server. Check your connection.",

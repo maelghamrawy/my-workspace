@@ -25,6 +25,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   PushRegistrationStatus _push = PushRegistrationStatus.idle;
   var _pushBusy = false;
+  var _deletingAccount = false;
   String? _pushError;
 
   @override
@@ -69,6 +70,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.userMessage)),
       );
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_deletingAccount) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final errorColor = Theme.of(context).colorScheme.error;
+        return AlertDialog(
+          title: Text('settings.deleteAccountTitle'.tr()),
+          content: Text('settings.deleteAccountBody'.tr()),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text('common.cancel'.tr()),
+            ),
+            TextButton(
+              key: const Key('settings-confirm-delete-account'),
+              style: TextButton.styleFrom(foregroundColor: errorColor),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text('settings.deleteAccountConfirm'.tr()),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingAccount = true);
+    try {
+      await ref.read(authControllerProvider.notifier).deleteAccount();
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.userMessage)),
+      );
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
     }
   }
 
@@ -266,6 +306,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.read(authControllerProvider.notifier).signOut(),
             icon: const Icon(Icons.logout),
             label: Text('settings.signOut'.tr()),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            key: const Key('settings-delete-account'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              side: BorderSide(
+                color: Theme.of(context)
+                    .colorScheme
+                    .error
+                    .withValues(alpha: 0.5),
+              ),
+            ),
+            onPressed: _deletingAccount ? null : _confirmDeleteAccount,
+            icon: _deletingAccount
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_forever_outlined),
+            label: Text('settings.deleteAccount'.tr()),
           ),
         ],
       ),

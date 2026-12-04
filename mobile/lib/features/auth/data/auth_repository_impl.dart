@@ -111,6 +111,12 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> signOut() => _tokenStore.clear();
 
   @override
+  Future<void> deleteAccount() async {
+    await _request(() => _dio.delete<Map<String, dynamic>>('/me'));
+    await _tokenStore.clear();
+  }
+
+  @override
   Future<bool> hasTokens() async => (await _tokenStore.read()) != null;
 
   Future<AuthSession> _sessionFrom(Map<String, dynamic> data) async {

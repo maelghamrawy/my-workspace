@@ -205,7 +205,11 @@
     "pushTitle": "التنبيهات",
     "pushUnavailable": "التنبيهات متوقفة لحد ما Firebase يتظبط على الجهاز.",
     "pushRegistered": "الجهاز ده مسجّل لاستقبال التنبيهات.",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "deleteAccount": "حذف الحساب",
+    "deleteAccountTitle": "حذف حسابك؟",
+    "deleteAccountBody": "سيتم حذف حسابك وجميع بياناتك المرتبطة به نهائياً. لا يمكن التراجع عن هذا الإجراء.",
+    "deleteAccountConfirm": "حذف نهائياً"
   },
   "errors": {
     "network": "تعذّر الوصول للخادم. تحقق من الاتصال.",

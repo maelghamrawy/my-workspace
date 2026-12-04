@@ -28,5 +28,8 @@ abstract interface class AuthRepository {
   /// Clears persisted tokens.
   Future<void> signOut();
 
+  /// Permanently deletes the authenticated user's account and clears local state.
+  Future<void> deleteAccount();
+
   Future<bool> hasTokens();
 }
