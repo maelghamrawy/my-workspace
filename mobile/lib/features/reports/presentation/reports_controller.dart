@@ -2,16 +2,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/network_providers.dart';
+import '../../../core/supabase/supabase_provider.dart';
+import '../../auth/presentation/providers/auth_controller.dart';
 import '../../shopping/domain/billing_cycle.dart';
+import '../data/on_device_report_exporter.dart';
 import '../data/reports_repository_impl.dart';
 import '../data/share_plus_gateway.dart';
+import '../data/supabase_reports_repository.dart';
 import '../domain/report_models.dart';
 import '../domain/reports_repository.dart';
 import 'reports_state.dart';
 
-final reportsRepositoryProvider = Provider<ReportsRepository>(
-  (ref) => ReportsRepositoryImpl(dio: ref.watch(dioProvider)),
+final onDeviceReportExporterProvider = Provider<OnDeviceReportExporter>(
+  (ref) => OnDeviceReportExporter(),
 );
+
+/// PDF exports use Arabic/RTL layout when the signed-in profile locale is `ar*`.
+final reportExportArabicProvider = Provider<bool>((ref) {
+  final locale = ref.watch(authControllerProvider).user?.locale ?? '';
+  return locale.toLowerCase().startsWith('ar');
+});
+
+final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
+  final supabaseClient = ref.watch(supabaseClientProvider);
+  final exporter = ref.watch(onDeviceReportExporterProvider);
+  final arabicExports = ref.watch(reportExportArabicProvider);
+  if (supabaseClient != null) {
+    return SupabaseReportsRepository(
+      client: supabaseClient,
+      exporter: exporter,
+      arabicExports: arabicExports,
+    );
+  }
+  return ReportsRepositoryImpl(
+    dio: ref.watch(dioProvider),
+    exporter: exporter,
+    arabicExports: arabicExports,
+  );
+});
 
 final reportShareGatewayProvider = Provider<ReportShareGateway>(
   (ref) => SharePlusReportGateway(),
