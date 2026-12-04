@@ -4,17 +4,63 @@ Collaborative household shopping, monthly budget, and product consumption tracke
 
 | Path | Role |
 |------|------|
-| `docs/` | Architecture, DB schema, API contract |
-| `backend/` | Go API (`cmd/api`) + cron worker (`cmd/worker`) |
-| `mobile/` | Flutter client (Riverpod, go_router, easy_localization) |
+| `docs/` | Architecture, DB schema, API contract, Supabase setup |
+| `backend/` | Legacy Go API (`cmd/api`) + cron worker (`cmd/worker`) |
+| `mobile/` | Flutter client (Riverpod, go_router, easy_localization, Supabase) |
+| `supabase/` | Schema/RLS migrations, Edge Functions, SQL tests |
+
+> **Active migration branch:** `supabase` — Flutter talks to Supabase (Auth, Postgres RLS, RPCs, Realtime, Edge Functions). The Go backend remains for reference / Dio fallback when Supabase dart-defines are unset.
 
 ## Prerequisites
 
-- Docker (PostgreSQL 16)
-- Go 1.22+
-- Flutter 3.50+ (Dart 3.14)
+- Flutter 3.50+ (Dart 3.14+) for the mobile app
+- Docker **or** local PostgreSQL 16 (for Go backend / SQL tests)
+- Go 1.22+ (optional — only if running the legacy API)
+- A Supabase project (for the `supabase` branch end-to-end)
 
-## 1. PostgreSQL
+## Quick start — `supabase` branch (recommended)
+
+### 1. Supabase project
+
+Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0003`, enable `pg_cron`, deploy Edge Functions, configure Firebase FCM.
+
+### 2. Flutter
+
+```bash
+cd mobile
+flutter pub get
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_ANON_KEY
+```
+
+Reports load via `get_reports_summary` / `get_consumption_report`. PDF and Excel exports are generated **on-device** (IBM Plex Sans Arabic + RTL when locale is Arabic).
+
+### 3. Checks
+
+```bash
+cd mobile
+flutter analyze
+flutter test
+```
+
+SQL RLS / RPC tests (local Postgres 16 + auth stubs — see setup guide):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
+```
+
+### 4. iOS App Store builds (no local Mac)
+
+Use [`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml) on GitHub `macos-latest`. Secrets are named in the workflow header; never commit certificates or `.p8` keys.
+
+---
+
+## Legacy Go API (optional / Dio fallback)
+
+### PostgreSQL
 
 ```bash
 cd backend
@@ -24,65 +70,32 @@ docker compose up -d
 
 Compose publishes Postgres on **host port 5433** → container `5432`.
 
-Default URL:
-
 ```text
 postgres://myworkspace:myworkspace@localhost:5433/myworkspace?sslmode=disable
 ```
 
-Set `DATABASE_URL` in `backend/.env` (and your shell when running tests) to match.
-
-## 2. Go API
+### Go API
 
 ```bash
 cd backend
 go run ./cmd/api
 ```
 
-Listens on `http://localhost:8080` (`/v1/...`). Migrations under `backend/migrations/` apply on startup.
+Listens on `http://localhost:8080` (`/v1/...`).
 
-## 3. Cron worker (optional)
-
-Daily staple → pending-order renewal:
-
-```bash
-cd backend
-go run ./cmd/worker
-# one-shot: RUN_RENEWAL_ONCE=1 go run ./cmd/worker
-```
-
-## 4. Flutter app
+### Flutter without Supabase defines
 
 ```bash
 cd mobile
-flutter pub get
 flutter run
-```
-
-Defaults: `http://localhost:8080/v1` and `ws://localhost:8080/v1/ws`.
-
-**Android emulator** — `localhost` is the emulator, not the host. Use:
-
-```bash
+# Android emulator:
 flutter run \
   --dart-define=API_BASE_URL=http://10.0.2.2:8080/v1 \
   --dart-define=WS_URL=ws://10.0.2.2:8080/v1/ws
 ```
 
-## Checks
-
-```bash
-# Backend (Postgres must be up for integration tests)
-cd backend
-go vet ./...
-DATABASE_URL='postgres://myworkspace:myworkspace@localhost:5433/myworkspace?sslmode=disable' go test ./...
-
-# Mobile
-cd mobile
-flutter analyze
-flutter test
-```
+When `SUPABASE_URL` / `SUPABASE_ANON_KEY` are absent, providers fall back to Dio + WebSocket against this API.
 
 ## Auth note
 
-`POST /v1/auth/register` accepts an omitted/empty `display_name`. The app then routes to Name Setup and calls `PATCH /v1/me`. See `docs/API_CONTRACT.md`.
+`POST /v1/auth/register` accepts an omitted/empty `display_name`. The app then routes to Name Setup and calls `PATCH /v1/me`. See `docs/API_CONTRACT.md`. On Supabase, profiles are created by the `handle_new_user` trigger.

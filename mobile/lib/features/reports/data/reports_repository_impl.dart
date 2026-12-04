@@ -1,15 +1,24 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../domain/report_models.dart';
 import '../domain/reports_repository.dart';
+import 'on_device_report_exporter.dart';
 
+/// Dio (Go API) implementation. Summary/consumption still hit the HTTP API;
+/// PDF/Excel are generated on-device from the summary payload.
 class ReportsRepositoryImpl implements ReportsRepository {
-  ReportsRepositoryImpl({required Dio dio}) : _dio = dio;
+  ReportsRepositoryImpl({
+    required Dio dio,
+    OnDeviceReportExporter? exporter,
+    bool arabicExports = false,
+  })  : _dio = dio,
+        _exporter = exporter ?? OnDeviceReportExporter(),
+        _arabicExports = arabicExports;
 
   final Dio _dio;
+  final OnDeviceReportExporter _exporter;
+  final bool _arabicExports;
 
   @override
   Future<ReportSummary> summary({
@@ -44,30 +53,22 @@ class ReportsRepositoryImpl implements ReportsRepository {
     required String from,
     required String to,
   }) async {
-    final pdf = kind == ReportExportKind.pdf;
-    final path = pdf ? '/reports/export.pdf' : '/reports/export.xlsx';
-    final fallback = 'report-$from-$to.${pdf ? 'pdf' : 'xlsx'}';
     try {
-      final response = await _dio.get<dynamic>(
-        path,
-        queryParameters: {'from': from, 'to': to},
-        options: Options(
-          responseType: ResponseType.bytes,
-          receiveTimeout: const Duration(seconds: 60),
-        ),
+      final report = await summary(from: from, to: to);
+      switch (kind) {
+        case ReportExportKind.pdf:
+          return await _exporter.exportPdf(report, arabic: _arabicExports);
+        case ReportExportKind.xlsx:
+          return await _exporter.exportXlsx(report);
+      }
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw AppException(
+        type: AppExceptionType.unknown,
+        code: 'export_failed',
+        message: error.toString(),
       );
-      return ReportFile(
-        bytes: _bytes(response.data),
-        filename: reportAttachmentName(
-          response.headers.value('content-disposition'),
-          fallback,
-        ),
-        mimeType: pdf
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      );
-    } on DioException catch (error) {
-      throw AppException.fromDio(error);
     }
   }
 
@@ -80,15 +81,5 @@ class ReportsRepositoryImpl implements ReportsRepository {
     } on DioException catch (error) {
       throw AppException.fromDio(error);
     }
-  }
-
-  List<int> _bytes(Object? data) {
-    if (data is Uint8List) return data;
-    if (data is List<int>) return data;
-    throw const AppException(
-      type: AppExceptionType.unknown,
-      code: 'empty_export',
-      message: 'Export response was empty',
-    );
   }
 }

@@ -25,6 +25,10 @@ dependencies:
   firebase_core: ^3.13.0
   firebase_messaging: ^15.2.5
   supabase_flutter: ^2.8.0
+  bidi: ^2.0.13
+  pdf: ^3.11.0
+  path_provider: ^2.1.6
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:
@@ -37,3 +41,18 @@ flutter:
   uses-material-design: true
   assets:
     - assets/translations/
+    - assets/fonts/
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+
+dependency_overrides:
+  # excel 4.x pins archive/xml/equatable below what pdf 3.12+ wants; override
+  # so both on-device exporters resolve together.
+  equatable: ^3.0.0
+  archive: 3.6.1
+  image: 4.3.0
