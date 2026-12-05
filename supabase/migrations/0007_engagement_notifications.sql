@@ -567,6 +567,15 @@ BEGIN
             RETURN v_id;
         END;
         $fn$;
+
+        -- Stub only: lock down create_secret the same way hosted Vault does.
+        REVOKE ALL ON FUNCTION vault.create_secret(TEXT, TEXT, TEXT, UUID) FROM PUBLIC;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+            EXECUTE 'REVOKE ALL ON FUNCTION vault.create_secret(TEXT, TEXT, TEXT, UUID) FROM authenticated';
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+            EXECUTE 'REVOKE ALL ON FUNCTION vault.create_secret(TEXT, TEXT, TEXT, UUID) FROM anon';
+        END IF;
     END IF;
 
     -- Clients must never read vault secrets directly.

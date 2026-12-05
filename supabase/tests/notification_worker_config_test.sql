@@ -71,6 +71,14 @@ BEGIN
         WHEN insufficient_privilege THEN NULL;
     END;
 
+    BEGIN
+        PERFORM vault.create_secret('x', 'should-fail', 'nope');
+        RAISE EXCEPTION 'authenticated must not EXECUTE vault.create_secret';
+    EXCEPTION
+        WHEN insufficient_privilege THEN NULL;
+        WHEN undefined_function THEN NULL;
+    END;
+
     -- GUC must not be the secret store; even if set, authenticated reading it
     -- is irrelevant because invoke no longer uses GUCs. Probe stays explicit.
     BEGIN
