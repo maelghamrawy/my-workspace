@@ -6,7 +6,46 @@ import 'package:my_workspace/features/shopping/domain/shop_order.dart';
 import 'package:my_workspace/features/shopping/domain/workspace.dart';
 import 'package:my_workspace/features/shopping/presentation/shopping_state.dart';
 
+import '../../helpers/fake_shopping_repository.dart';
+
 void main() {
+  test('FakeShoppingRepository updateWorkspace alert_label is partial', () async {
+    final repo = FakeShoppingRepository(
+      home: [
+        const Workspace(
+          id: 'ws-1',
+          name: 'Home',
+          kind: WorkspaceKind.recurring,
+          renewalDay: 1,
+          alertLabel: 'Keep me',
+          budgetAmount: '100.00',
+          spentAmount: '0.00',
+          remainingBudget: '100.00',
+          inviteCode: 'CODE0001',
+          billingCycle: '2026-12',
+        ),
+      ],
+    );
+
+    final unchanged = await repo.updateWorkspace(id: 'ws-1', name: 'Home 2');
+    expect(unchanged.alertLabel, 'Keep me');
+
+    final set = await repo.updateWorkspace(
+      id: 'ws-1',
+      alertLabel: 'New alert',
+      setAlertLabel: true,
+    );
+    expect(set.alertLabel, 'New alert');
+
+    final cleared = await repo.updateWorkspace(
+      id: 'ws-1',
+      alertLabel: null,
+      setAlertLabel: true,
+    );
+    expect(cleared.alertLabel, isNull);
+    expect(cleared.hasAlertLabel, isFalse);
+  });
+
   test('renewal day must be 1–31 and one-time needs YYYY-MM', () {
     expect(
       const WorkspaceDraft.recurring(name: 'Home', renewalDay: 0).isValid,

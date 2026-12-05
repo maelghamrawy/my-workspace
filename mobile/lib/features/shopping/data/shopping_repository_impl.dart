@@ -55,6 +55,7 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
     String? budgetAmount,
     int? renewalDay,
     String? alertLabel,
+    bool setAlertLabel = false,
   }) async {
     return Workspace.fromJson(
       await _send(
@@ -64,7 +65,8 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
             'name': ?name,
             'budget_amount': ?budgetAmount,
             'renewal_day': ?renewalDay,
-            'alert_label': WorkspaceDraft.normalizeAlertLabel(alertLabel),
+            if (setAlertLabel)
+              'alert_label': WorkspaceDraft.normalizeAlertLabel(alertLabel),
           },
         ),
       ),

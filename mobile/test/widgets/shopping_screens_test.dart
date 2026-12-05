@@ -148,4 +148,76 @@ void main() {
     );
     expect(find.text('مساحة جديدة'), findsOneWidget);
   });
+
+  testWidgets('Arabic create sheet shows optional alert field', (tester) async {
+    await pumpScreen(
+      tester,
+      const HomeScreen(),
+      locale: AppLocales.arabic,
+    );
+    await tester.tap(find.text('مساحة جديدة'));
+    await settle(tester);
+    expect(find.text('نص زر التنبيه (اختياري)'), findsOneWidget);
+    expect(
+      find.text('مثال: أنا في السوبرماركت · أنا في المطار'),
+      findsOneWidget,
+    );
+    expect(
+      Directionality.of(tester.element(find.byType(HomeScreen))),
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('Arabic workspace without alert hides notify button (RTL)',
+      (tester) async {
+    final shopping = FakeShoppingRepository(home: [_trip]);
+    await pumpScreen(
+      tester,
+      const WorkspaceDetailScreen(workspaceId: 'ws-2'),
+      shopping: shopping,
+      locale: AppLocales.arabic,
+    );
+
+    expect(find.text('طلبات هذا الشهر فقط'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_outlined), findsNothing);
+    expect(
+      Directionality.of(
+        tester.element(find.byType(WorkspaceDetailScreen)),
+      ),
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('Arabic workspace with alert_label shows custom notify button',
+      (tester) async {
+    const tripWithAlert = Workspace(
+      id: 'ws-2',
+      name: 'رحلة الصيف',
+      kind: WorkspaceKind.oneTime,
+      activeMonth: '2026-11',
+      alertLabel: 'أنا في المطار',
+      budgetAmount: '2000.00',
+      spentAmount: '800.00',
+      remainingBudget: '1200.00',
+      inviteCode: 'BEACH1',
+      billingCycle: '2026-11',
+      pendingCount: 2,
+    );
+    final shopping = FakeShoppingRepository(home: [tripWithAlert]);
+    await pumpScreen(
+      tester,
+      const WorkspaceDetailScreen(workspaceId: 'ws-2'),
+      shopping: shopping,
+      locale: AppLocales.arabic,
+    );
+
+    expect(find.text('أنا في المطار'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_outlined), findsOneWidget);
+    expect(
+      Directionality.of(
+        tester.element(find.byType(WorkspaceDetailScreen)),
+      ),
+      TextDirection.rtl,
+    );
+  });
 }

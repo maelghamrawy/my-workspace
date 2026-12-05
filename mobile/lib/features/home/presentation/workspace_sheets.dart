@@ -424,6 +424,7 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
             budgetAmount: _budget.text.trim().isEmpty ? '0.00' : _budget.text.trim(),
             renewalDay: widget.workspace.isRecurring ? _day : null,
             alertLabel: draft.normalizedAlertLabel,
+            setAlertLabel: true,
           );
       if (mounted) Navigator.pop(context);
     } on AppException catch (error) {

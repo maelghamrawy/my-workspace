@@ -124,6 +124,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     String? budgetAmount,
     int? renewalDay,
     String? alertLabel,
+    bool setAlertLabel = false,
   }) async {
     return _guard(() async {
       final payload = <String, dynamic>{};
@@ -132,7 +133,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         payload['budget_amount'] = num.parse(budgetAmount.trim());
       }
       if (renewalDay != null) payload['renewal_day'] = renewalDay;
-      payload['alert_label'] = WorkspaceDraft.normalizeAlertLabel(alertLabel);
+      if (setAlertLabel) {
+        payload['alert_label'] = WorkspaceDraft.normalizeAlertLabel(alertLabel);
+      }
 
       final row = await _client
           .from('workspaces')

@@ -68,6 +68,7 @@ class FakeShoppingRepository implements ShoppingRepository {
     String? budgetAmount,
     int? renewalDay,
     String? alertLabel,
+    bool setAlertLabel = false,
   }) async {
     final current = await getWorkspace(id);
     final updated = current.copyWith(
@@ -75,8 +76,8 @@ class FakeShoppingRepository implements ShoppingRepository {
       budgetAmount: budgetAmount,
       renewalDay: renewalDay,
       remainingBudget: budgetAmount,
-      alertLabel: alertLabel,
-      clearAlertLabel: alertLabel == null,
+      alertLabel: setAlertLabel ? alertLabel : null,
+      clearAlertLabel: setAlertLabel && alertLabel == null,
     );
     home = [for (final item in home) if (item.id == id) updated else item];
     return updated;
