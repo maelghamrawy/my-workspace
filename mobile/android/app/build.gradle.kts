@@ -4,6 +4,19 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Apply Google Services only when google-services.json exists. Declared with
+// `apply false` in settings.gradle.kts (FlutterFire style). Without the file
+// (CI, tests, fresh clones) the build still succeeds; FCM degrades to a no-op.
+val googleServicesJson = file("google-services.json")
+if (googleServicesJson.exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle(
+        "google-services.json not found; skipping com.google.gms.google-services " +
+            "(FCM/push will no-op until the file is added under android/app/)."
+    )
+}
+
 android {
     namespace = "com.myworkspace.my_workspace"
     compileSdk = flutter.compileSdkVersion

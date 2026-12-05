@@ -57,12 +57,22 @@ OnDeviceReportExporter _fontExporter() {
   ).readAsBytesSync();
   final bold =
       File('assets/fonts/IBMPlexSansArabic-Bold.ttf').readAsBytesSync();
+  final latinRegular =
+      File('assets/fonts/IBMPlexSans-Regular.ttf').readAsBytesSync();
+  final latinBold =
+      File('assets/fonts/IBMPlexSans-Bold.ttf').readAsBytesSync();
   return OnDeviceReportExporter(
     loadRegularFont: () async => ByteData.sublistView(
       Uint8List.fromList(regular),
     ),
     loadBoldFont: () async => ByteData.sublistView(
       Uint8List.fromList(bold),
+    ),
+    loadLatinRegularFont: () async => ByteData.sublistView(
+      Uint8List.fromList(latinRegular),
+    ),
+    loadLatinBoldFont: () async => ByteData.sublistView(
+      Uint8List.fromList(latinBold),
     ),
   );
 }
