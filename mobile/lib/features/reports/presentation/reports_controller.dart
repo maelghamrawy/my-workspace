@@ -11,7 +11,13 @@ import '../data/share_plus_gateway.dart';
 import '../data/supabase_reports_repository.dart';
 import '../domain/report_models.dart';
 import '../domain/reports_repository.dart';
+import '../domain/summary_share_snapshot.dart';
 import 'reports_state.dart';
+
+/// Builds a PNG [ReportFile] from a [SummaryShareSnapshot] (injectable in tests).
+typedef SummaryShareCapture = Future<ReportFile> Function(
+  SummaryShareSnapshot snapshot,
+);
 
 final onDeviceReportExporterProvider = Provider<OnDeviceReportExporter>(
   (ref) => OnDeviceReportExporter(),
@@ -44,6 +50,10 @@ final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
 final reportShareGatewayProvider = Provider<ReportShareGateway>(
   (ref) => SharePlusReportGateway(),
 );
+
+/// Optional override for summary-image capture (tests inject a fake PNG).
+/// When null, the Reports screen uses [captureSummaryShareCard].
+final summaryShareCaptureProvider = Provider<SummaryShareCapture?>((ref) => null);
 
 /// Clock for the "current month" cap on the stepper. Tests pin this.
 final reportClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -92,7 +102,9 @@ class ReportsController extends Notifier<ReportsState> {
   }
 
   Future<void> export(ReportExportKind kind) async {
-    if (state.exporting != null || state.loading) return;
+    if (state.exporting != null || state.sharingSummary || state.loading) {
+      return;
+    }
     state = state.copyWith(exporting: kind, clearExportError: true);
     try {
       final file = await _repo.export(
@@ -110,6 +122,48 @@ class ReportsController extends Notifier<ReportsState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         clearExporting: true,
+        exportError: AppException(
+          type: AppExceptionType.unknown,
+          code: 'share_failed',
+          message: error.toString(),
+        ),
+      );
+    }
+  }
+
+  /// Renders a branded monthly summary image and opens the system share sheet.
+  ///
+  /// [capture] paints the card (usually [captureSummaryShareCard]); inject a
+  /// fake in unit tests. No data is uploaded — only the local PNG is shared.
+  /// [arabic] follows the current UI locale so RTL matches the Reports screen.
+  Future<void> shareSummary({
+    required bool hideAmounts,
+    required bool arabic,
+    required SummaryShareCapture capture,
+  }) async {
+    if (state.exporting != null || state.sharingSummary || state.loading) {
+      return;
+    }
+    state = state.copyWith(sharingSummary: true, clearExportError: true);
+    try {
+      final snapshot = SummaryShareSnapshot.fromReports(
+        cycle: state.cycle,
+        summary: state.summary,
+        consumption: state.consumption,
+        hideAmounts: hideAmounts,
+        arabic: arabic,
+      );
+      final file = await capture(snapshot);
+      await ref.read(reportShareGatewayProvider).share(file);
+      if (!ref.mounted) return;
+      state = state.copyWith(sharingSummary: false);
+    } on AppException catch (error) {
+      if (!ref.mounted) return;
+      state = state.copyWith(sharingSummary: false, exportError: error);
+    } catch (error) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        sharingSummary: false,
         exportError: AppException(
           type: AppExceptionType.unknown,
           code: 'share_failed',

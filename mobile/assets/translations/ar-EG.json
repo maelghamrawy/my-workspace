@@ -204,7 +204,18 @@
     "exportTitle": "تصدير تقرير الشهر",
     "exportBody": "ملخص النفقات والمشتريات (PDF / Excel)",
     "exportPdf": "PDF",
-    "exportExcel": "Excel"
+    "exportExcel": "Excel",
+    "shareSummaryTitle": "مشاركة الملخص",
+    "shareSummaryBody": "صورة بعلامة بيت لمشاركتها عبر واتساب وإنستغرام وغيرهما. لا يُرفع أي شيء.",
+    "shareSummary": "مشاركة الملخص",
+    "hideAmounts": "إخفاء المبالغ (نسب مئوية فقط)",
+    "shareCardHeadline": "ملخص شهري",
+    "shareCardSpentPercent": "{percent}% من الميزانية",
+    "shareCardOfBudget": "تم صرف {percent}% من ميزانية هذا الشهر",
+    "shareCardByWorkspace": "حسب المساحة",
+    "shareCardTopItems": "أبرز الأصناف",
+    "shareCardPercentOnly": "{percent}%",
+    "shareCardFooter": "صُنع باستخدام بيت"
   },
   "settings": {
     "title": "الإعدادات",

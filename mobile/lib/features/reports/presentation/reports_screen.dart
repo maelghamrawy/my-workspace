@@ -11,6 +11,7 @@ import '../../shopping/domain/decimals.dart';
 import '../domain/report_models.dart';
 import 'reports_controller.dart';
 import 'reports_state.dart';
+import 'summary_image_renderer.dart';
 
 /// Monthly spend and product consumption, including ended one-time spaces.
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -104,6 +105,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             else
               _ConsumptionPane(state: state),
             const SizedBox(height: AppSpacing.lg),
+            _ShareSummaryBar(state: state),
+            const SizedBox(height: AppSpacing.md),
             _ExportBar(state: state),
           ],
         ],
@@ -494,6 +497,84 @@ class _PaneEmpty extends StatelessWidget {
   }
 }
 
+class _ShareSummaryBar extends ConsumerStatefulWidget {
+  const _ShareSummaryBar({required this.state});
+
+  final ReportsState state;
+
+  @override
+  ConsumerState<_ShareSummaryBar> createState() => _ShareSummaryBarState();
+}
+
+class _ShareSummaryBarState extends ConsumerState<_ShareSummaryBar> {
+  bool _hideAmounts = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final busy =
+        widget.state.exporting != null || widget.state.sharingSummary;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'reports.shareSummaryTitle'.tr(),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'reports.shareSummaryBody'.tr(),
+            style: text.bodySmall?.copyWith(color: context.appColors.textMuted),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SwitchListTile(
+            key: const Key('hide-amounts'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'reports.hideAmounts'.tr(),
+              style: text.bodyMedium,
+            ),
+            value: _hideAmounts,
+            onChanged: busy
+                ? null
+                : (value) => setState(() => _hideAmounts = value),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const Key('share-summary'),
+              onPressed: busy
+                  ? null
+                  : () {
+                      final arabic = context.locale.languageCode == 'ar';
+                      final capture =
+                          ref.read(summaryShareCaptureProvider) ??
+                              ((snapshot) =>
+                                  captureSummaryShareCard(context, snapshot));
+                      ref.read(reportsControllerProvider.notifier).shareSummary(
+                            hideAmounts: _hideAmounts,
+                            arabic: arabic,
+                            capture: capture,
+                          );
+                    },
+              icon: widget.state.sharingSummary
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.ios_share_outlined),
+              label: Text('reports.shareSummary'.tr()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ExportBar extends ConsumerWidget {
   const _ExportBar({required this.state});
 
@@ -503,6 +584,7 @@ class _ExportBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final exporting = state.exporting;
+    final busy = exporting != null || state.sharingSummary;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,11 +604,11 @@ class _ExportBar extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   key: const Key('export-pdf'),
-                  onPressed: exporting == null
-                      ? () => ref
+                  onPressed: busy
+                      ? null
+                      : () => ref
                           .read(reportsControllerProvider.notifier)
-                          .export(ReportExportKind.pdf)
-                      : null,
+                          .export(ReportExportKind.pdf),
                   child: exporting == ReportExportKind.pdf
                       ? const SizedBox(
                           width: 18,
@@ -540,11 +622,11 @@ class _ExportBar extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   key: const Key('export-xlsx'),
-                  onPressed: exporting == null
-                      ? () => ref
+                  onPressed: busy
+                      ? null
+                      : () => ref
                           .read(reportsControllerProvider.notifier)
-                          .export(ReportExportKind.xlsx)
-                      : null,
+                          .export(ReportExportKind.xlsx),
                   child: exporting == ReportExportKind.xlsx
                       ? const SizedBox(
                           width: 18,
