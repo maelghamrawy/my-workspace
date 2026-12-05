@@ -14,6 +14,7 @@ Migrations live in `supabase/migrations/`:
 4. `0004_workspace_alert_label.sql` — Optional per-workspace `alert_label` for the custom notify button / FCM body.
 5. `0005_invite_token.sql` — Unguessable `invite_token` + `join_workspace_by_token` for deep-link invites (typed `invite_code` unchanged).
 6. `0006_rotate_invite_token.sql` — Member-only `rotate_invite_token` to invalidate prior deep links.
+7. `0007_engagement_notifications.sql` — Budget / weekly / new-order outbox, preferences RLS, Vault-backed pg_cron/pg_net dispatch (Issue #33). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -26,37 +27,39 @@ supabase db push
 
 1. Open your project in the [Supabase Dashboard](https://supabase.com/dashboard).
 2. Navigate to **SQL Editor**.
-3. Run each migration file in order (`0001` → `0002` → `0003`).
+3. Run each migration file in order (`0001` → `0007`).
 
 ### Local SQL tests (Postgres 16)
 
 ```bash
 # Create a throwaway database, apply migrations + auth stubs, run tests.
 createdb myworkspace_supabase_test
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
-# …see scripts notes in PR / README for the minimal auth.users stub used by tests
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
-# …apply 0002–0005 in order…
+# …apply 0002–0007 in order…
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rotate_invite_token_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/engagement_notifications_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_worker_config_test.sql
 ```
 
 Invite deep links / WhatsApp share / owner hosting steps: [`docs/INVITE_LINKS.md`](INVITE_LINKS.md).
 
 ---
 
-## 2. Enable `pg_cron` Extension
+## 2. Enable `pg_cron` / `pg_net` Extensions
 
-Monthly recurring budget renewal relies on `pg_cron`:
+Monthly recurring budget renewal and engagement notification dispatch rely on:
 
 1. In the Supabase Dashboard, go to **Database → Extensions**.
-2. Search for `pg_cron` and enable it.
-3. Re-run the cron schedule statement from `0002_rpc_and_cron.sql` if the migration was applied before `pg_cron` was enabled.
+2. Enable `pg_cron` and `pg_net`.
+3. Re-run the cron schedule statements from `0002_rpc_and_cron.sql` / `0007_engagement_notifications.sql` if migrations were applied before the extensions were enabled.
+
+Owner Vault + secret steps for engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
 
 ---
 
@@ -64,7 +67,9 @@ Monthly recurring budget renewal relies on `pg_cron`:
 
 The Edge Functions live in `supabase/functions/`:
 
-- `notify-shopping` — Sends FCM HTTP v1 push notifications to other members of the caller's workspace using that workspace's custom `alert_label` (membership verified server-side).
+- `notify-shopping` — Sends FCM HTTP v1 push notifications to other members of the caller's workspace using that workspace's custom `alert_label` (membership verified server-side). Uses shared `_shared/fcm.ts`.
+- `process-notification-outbox` — Worker that drains `notification_outbox` (budget / new-order / weekly) with `NOTIFICATION_WORKER_SECRET`.
+- `send-weekly-summary` — Optional HTTP entry for `run_weekly_summary_job()` (cron is preferred).
 - `delete-account` — Permanently deletes the authenticated user from `auth.users` (cascading `profiles` and `workspace_members`), satisfying Apple App Store Guideline 5.1.1(v).
 
 ### 3.1 Create a Firebase Service Account Key
@@ -79,16 +84,21 @@ Pass the single-line JSON string as a Supabase Edge Function secret:
 
 ```bash
 supabase secrets set FIREBASE_SERVICE_ACCOUNT_JSON='{"type":"service_account","project_id":"...","private_key":"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n","client_email":"..."}'
+supabase secrets set NOTIFICATION_WORKER_SECRET='<long-random-string>'
 ```
 
-> **Note:** If `FIREBASE_SERVICE_ACCOUNT_JSON` is not set, `notify-shopping` degrades gracefully and returns `200 { "sent": 0, "skipped": "FIREBASE_NOT_CONFIGURED" }`.
+> **Note:** If `FIREBASE_SERVICE_ACCOUNT_JSON` is not set, `notify-shopping` / outbox processing degrade gracefully (`skipped: FIREBASE_NOT_CONFIGURED`). Never commit secrets.
 
 ### 3.3 Deploy the Edge Functions
 
 ```bash
 supabase functions deploy notify-shopping
+supabase functions deploy process-notification-outbox --no-verify-jwt
+supabase functions deploy send-weekly-summary --no-verify-jwt
 supabase functions deploy delete-account
 ```
+
+Worker auth uses `NOTIFICATION_WORKER_SECRET` (not a user JWT). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md) for `vault.create_secret(...)` setup.
 
 ---
 

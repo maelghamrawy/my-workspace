@@ -12,6 +12,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../auth/presentation/widgets/form_error_banner.dart';
+import 'notification_preferences_controller.dart';
 import 'push_registrar.dart';
 
 /// Profile, language, theme, push registration, and sign-out. No avatars.
@@ -300,6 +301,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+          Text(
+            'settings.notificationTypes'.tr(),
+            style: text.labelMedium?.copyWith(
+              color: context.appColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _NotificationPreferencesCard(
+            onError: (message) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(message)),
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.lg),
           OutlinedButton.icon(
             key: const Key('settings-sign-out'),
             onPressed: () =>
@@ -331,6 +347,140 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NotificationPreferencesCard extends ConsumerWidget {
+  const _NotificationPreferencesCard({required this.onError});
+
+  final void Function(String message) onError;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncPrefs = ref.watch(notificationPreferencesProvider);
+    final text = Theme.of(context).textTheme;
+
+    return AppCard(
+      child: asyncPrefs.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+          child: Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+        error: (_, _) => Text(
+          'settings.notificationPrefsError'.tr(),
+          style: text.bodySmall?.copyWith(color: context.appColors.textMuted),
+        ),
+        data: (prefs) => Column(
+          children: [
+            _NotificationToggleRow(
+              keyName: 'settings-notif-budget',
+              title: 'settings.notifBudgetTitle'.tr(),
+              body: 'settings.notifBudgetBody'.tr(),
+              value: prefs.budgetAlert,
+              onChanged: (enabled) => _save(
+                context,
+                ref,
+                () => ref
+                    .read(notificationPreferencesProvider.notifier)
+                    .setBudgetAlert(enabled),
+              ),
+            ),
+            const Divider(height: AppSpacing.lg),
+            _NotificationToggleRow(
+              keyName: 'settings-notif-weekly',
+              title: 'settings.notifWeeklyTitle'.tr(),
+              body: 'settings.notifWeeklyBody'.tr(),
+              value: prefs.weeklySummary,
+              onChanged: (enabled) => _save(
+                context,
+                ref,
+                () => ref
+                    .read(notificationPreferencesProvider.notifier)
+                    .setWeeklySummary(enabled),
+              ),
+            ),
+            const Divider(height: AppSpacing.lg),
+            _NotificationToggleRow(
+              keyName: 'settings-notif-new-order',
+              title: 'settings.notifNewOrderTitle'.tr(),
+              body: 'settings.notifNewOrderBody'.tr(),
+              value: prefs.newOrder,
+              onChanged: (enabled) => _save(
+                context,
+                ref,
+                () => ref
+                    .read(notificationPreferencesProvider.notifier)
+                    .setNewOrder(enabled),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save(
+    BuildContext context,
+    WidgetRef ref,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } on AppException catch (error) {
+      onError(error.userMessage);
+    }
+  }
+}
+
+class _NotificationToggleRow extends StatelessWidget {
+  const _NotificationToggleRow({
+    required this.keyName,
+    required this.title,
+    required this.body,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String keyName;
+  final String title;
+  final String body;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: text.titleSmall),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                body,
+                style: text.bodySmall?.copyWith(
+                  color: context.appColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          key: Key(keyName),
+          value: value,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }
