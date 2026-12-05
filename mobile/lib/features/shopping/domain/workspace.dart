@@ -14,6 +14,7 @@ class Workspace extends Equatable {
     required this.remainingBudget,
     required this.inviteCode,
     required this.billingCycle,
+    this.inviteToken,
     this.renewalDay,
     this.activeMonth,
     this.alertLabel,
@@ -39,6 +40,7 @@ class Workspace extends Equatable {
       spentAmount: _money(json['spent_amount']),
       remainingBudget: _money(json['remaining_budget']),
       inviteCode: jsonString(json['invite_code']),
+      inviteToken: jsonStringOrNull(json['invite_token']),
       billingCycle: jsonString(json['billing_cycle']),
       pendingCount: jsonInt(json['pending_count']) ?? 0,
       purchasedCount: jsonInt(json['purchased_count']) ?? 0,
@@ -57,6 +59,8 @@ class Workspace extends Equatable {
   final String spentAmount;
   final String remainingBudget;
   final String inviteCode;
+  /// Unguessable deep-link token (Supabase). Null on Go-API fallback.
+  final String? inviteToken;
   final String billingCycle;
   final int pendingCount;
   final int purchasedCount;
@@ -103,6 +107,7 @@ class Workspace extends Equatable {
     String? budgetAmount,
     String? spentAmount,
     String? remainingBudget,
+    String? inviteToken,
     String? billingCycle,
     String? alertLabel,
     bool clearAlertLabel = false,
@@ -120,6 +125,7 @@ class Workspace extends Equatable {
       spentAmount: spentAmount ?? this.spentAmount,
       remainingBudget: remainingBudget ?? this.remainingBudget,
       inviteCode: inviteCode,
+      inviteToken: inviteToken ?? this.inviteToken,
       billingCycle: billingCycle ?? this.billingCycle,
       pendingCount: pendingCount ?? this.pendingCount,
       purchasedCount: purchasedCount ?? this.purchasedCount,
@@ -144,6 +150,7 @@ class Workspace extends Equatable {
         spentAmount,
         remainingBudget,
         inviteCode,
+        inviteToken,
         billingCycle,
         pendingCount,
         purchasedCount,

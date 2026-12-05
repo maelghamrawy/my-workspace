@@ -14,6 +14,7 @@ import '../../../core/widgets/primary_button.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../shopping/domain/decimals.dart';
 import '../../shopping/domain/workspace.dart';
+import '../../invites/invite_share_sheet.dart';
 import '../../shopping/presentation/shopping_controller.dart';
 import '../../shopping/presentation/shopping_state.dart';
 import 'workspace_sheets.dart';
@@ -33,6 +34,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Future<void>.microtask(
       () => ref.read(shoppingControllerProvider.notifier).ensureHome(),
     );
+  }
+
+  Future<void> _createWorkspace(BuildContext context) async {
+    final wasEmpty = ref.read(shoppingControllerProvider).home.isEmpty;
+    final created = await showCreateWorkspaceSheet(context);
+    if (!context.mounted || created == null) return;
+    if (wasEmpty) {
+      await showInviteOnboardingSheet(context, workspace: created);
+    }
   }
 
   @override
@@ -88,7 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 PrimaryButton(
                   label: 'home.newWorkspace'.tr(),
                   icon: Icons.add,
-                  onPressed: () => showCreateWorkspaceSheet(context),
+                  onPressed: () => _createWorkspace(context),
                 ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,

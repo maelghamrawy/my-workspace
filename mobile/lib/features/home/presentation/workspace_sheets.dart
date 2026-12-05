@@ -12,8 +12,8 @@ import '../../shopping/domain/billing_cycle.dart';
 import '../../shopping/domain/workspace.dart';
 import '../../shopping/presentation/shopping_controller.dart';
 
-Future<void> showCreateWorkspaceSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+Future<Workspace?> showCreateWorkspaceSheet(BuildContext context) {
+  return showModalBottomSheet<Workspace>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -200,8 +200,9 @@ class _CreateWorkspaceSheetState extends ConsumerState<CreateWorkspaceSheet> {
       _error = null;
     });
     try {
-      await ref.read(shoppingControllerProvider.notifier).createWorkspace(draft);
-      if (mounted) Navigator.pop(context);
+      final created =
+          await ref.read(shoppingControllerProvider.notifier).createWorkspace(draft);
+      if (mounted) Navigator.pop(context, created);
     } on AppException catch (error) {
       if (mounted) {
         setState(() {

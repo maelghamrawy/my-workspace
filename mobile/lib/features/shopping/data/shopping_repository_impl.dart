@@ -44,6 +44,27 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
   }
 
   @override
+  Future<Workspace> joinWorkspaceByToken(String inviteToken) async {
+    // Legacy Go API has no invite-token endpoint; degrade to typed-code flow.
+    throw const AppException(
+      type: AppExceptionType.validation,
+      code: 'invite_link_unsupported',
+      message:
+          'Invite links require Supabase. Use the invite code instead.',
+    );
+  }
+
+  @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    throw const AppException(
+      type: AppExceptionType.validation,
+      code: 'invite_link_unsupported',
+      message:
+          'Invite link reset requires Supabase. Share the invite code instead.',
+    );
+  }
+
+  @override
   Future<Workspace> getWorkspace(String id) async {
     return Workspace.fromJson(await _get('/workspaces/$id'));
   }

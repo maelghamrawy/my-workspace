@@ -33,6 +33,7 @@ class FakeShoppingRepository implements ShoppingRepository {
       remainingBudget:
           draft.budgetAmount.trim().isEmpty ? '0.00' : draft.budgetAmount.trim(),
       inviteCode: 'NEWCODE',
+      inviteToken: 'a' * 64,
       billingCycle: draft.activeMonth ?? '2026-11',
     );
     home = [created, ...home];
@@ -54,6 +55,35 @@ class FakeShoppingRepository implements ShoppingRepository {
     );
     home = [joined, ...home];
     return joined;
+  }
+
+  @override
+  Future<Workspace> joinWorkspaceByToken(String inviteToken) async {
+    final joined = Workspace(
+      id: 'joined-token',
+      name: 'Joined by token',
+      kind: WorkspaceKind.recurring,
+      renewalDay: 1,
+      budgetAmount: '100.00',
+      spentAmount: '0.00',
+      remainingBudget: '100.00',
+      inviteCode: 'TOKCODE1',
+      inviteToken: inviteToken.trim().toLowerCase(),
+      billingCycle: '2026-11',
+    );
+    home = [joined, ...home];
+    return joined;
+  }
+
+  @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    final current = await getWorkspace(workspaceId);
+    final rotated = current.copyWith(inviteToken: 'b' * 64);
+    home = [
+      for (final item in home)
+        if (item.id == workspaceId) rotated else item,
+    ];
+    return rotated;
   }
 
   @override

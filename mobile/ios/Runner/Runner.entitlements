@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Associated Domains for HTTPS universal links.
+	     Replace invite.example.com with your APP_LINK_HOST before App Store
+	     release. Leaving the placeholder does not break local/CI IPA builds;
+	     universal links simply will not open until the real domain + AASA
+	     file are configured. See docs/INVITE_LINKS.md. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:invite.example.com</string>
+	</array>
+</dict>
+</plist>

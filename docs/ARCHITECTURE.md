@@ -19,7 +19,8 @@ This document is the single source of truth for system shape before Build. Backe
 | Order | Concrete line item in a `billing_cycle` |
 | Billing cycle | Month key `YYYY-MM` that scopes pending and purchased orders |
 | Unified Pending Orders | Cross-workspace list of all `status = pending` orders |
-| Invite code | Join token. Join grants full read/write/edit/purchase access |
+| Invite code | Short typed join code (`invite_code`). Join grants full member access |
+| Invite token | Unguessable deep-link secret (`invite_token`); see `docs/INVITE_LINKS.md` |
 
 ## 3. System context
 

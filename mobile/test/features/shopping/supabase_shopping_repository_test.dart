@@ -118,6 +118,76 @@ void main() {
       ).called(1);
     });
 
+    test('joinWorkspaceByToken calls join_workspace_by_token', () async {
+      const token =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      when(
+        () => client.rpc<dynamic>(
+          'join_workspace_by_token',
+          params: any(named: 'params'),
+        ),
+      ).thenAnswer(
+        (_) => FakePostgrestFilterBuilder<dynamic>({
+          'id': 'ws-3',
+          'name': 'Linked',
+          'type': 'recurring',
+          'budget_amount': '100.00',
+          'spent_amount': '0.00',
+          'remaining_budget': '100.00',
+          'renewal_day': 1,
+          'invite_code': 'LINK0001',
+          'invite_token': token,
+          'billing_cycle': '2026-12',
+          'pending_count': 0,
+          'purchased_count': 0,
+        }),
+      );
+
+      final joined = await repo.joinWorkspaceByToken(' $token ');
+      expect(joined.inviteToken, token);
+      verify(
+        () => client.rpc<dynamic>(
+          'join_workspace_by_token',
+          params: {'p_invite_token': token},
+        ),
+      ).called(1);
+    });
+
+    test('rotateInviteToken calls rotate_invite_token', () async {
+      const next =
+          'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+      when(
+        () => client.rpc<dynamic>(
+          'rotate_invite_token',
+          params: any(named: 'params'),
+        ),
+      ).thenAnswer(
+        (_) => FakePostgrestFilterBuilder<dynamic>({
+          'id': 'ws-1',
+          'name': 'Groceries',
+          'type': 'recurring',
+          'budget_amount': '100.00',
+          'spent_amount': '0.00',
+          'remaining_budget': '100.00',
+          'renewal_day': 1,
+          'invite_code': 'HOME7K2A',
+          'invite_token': next,
+          'billing_cycle': '2026-12',
+          'pending_count': 0,
+          'purchased_count': 0,
+        }),
+      );
+
+      final rotated = await repo.rotateInviteToken('ws-1');
+      expect(rotated.inviteToken, next);
+      verify(
+        () => client.rpc<dynamic>(
+          'rotate_invite_token',
+          params: {'p_workspace_id': 'ws-1'},
+        ),
+      ).called(1);
+    });
+
     test('purchase calls purchase_order and maps price from unit_price',
         () async {
       when(

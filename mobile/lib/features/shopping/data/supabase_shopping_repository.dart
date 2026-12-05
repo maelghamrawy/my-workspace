@@ -29,7 +29,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .select(
             '''
             id, name, type, budget_amount, renewal_day, active_month,
-            invite_code, alert_label, created_at
+            invite_code, invite_token, alert_label, created_at
             ''',
           )
           .order('created_at', ascending: true);
@@ -98,6 +98,46 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   }
 
   @override
+  Future<Workspace> joinWorkspaceByToken(String inviteToken) async {
+    return _guard(() async {
+      final response = await _client.rpc<dynamic>(
+        'join_workspace_by_token',
+        params: {'p_invite_token': inviteToken.trim()},
+      );
+
+      if (response is! Map) {
+        throw const AppException(
+          type: AppExceptionType.server,
+          code: 'invalid_rpc_response',
+          message: 'RPC did not return expected workspace JSON.',
+        );
+      }
+
+      return Workspace.fromJson(Map<String, dynamic>.from(response));
+    });
+  }
+
+  @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    return _guard(() async {
+      final response = await _client.rpc<dynamic>(
+        'rotate_invite_token',
+        params: {'p_workspace_id': workspaceId},
+      );
+
+      if (response is! Map) {
+        throw const AppException(
+          type: AppExceptionType.server,
+          code: 'invalid_rpc_response',
+          message: 'RPC did not return expected workspace JSON.',
+        );
+      }
+
+      return Workspace.fromJson(Map<String, dynamic>.from(response));
+    });
+  }
+
+  @override
   Future<Workspace> getWorkspace(String id) async {
     return _guard(() async {
       final row = await _client
@@ -105,7 +145,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .select(
             '''
             id, name, type, budget_amount, renewal_day, active_month,
-            invite_code, alert_label, created_at
+            invite_code, invite_token, alert_label, created_at
             ''',
           )
           .eq('id', id)
@@ -144,7 +184,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .select(
             '''
             id, name, type, budget_amount, renewal_day, active_month,
-            invite_code, alert_label, created_at
+            invite_code, invite_token, alert_label, created_at
             ''',
           )
           .single();
@@ -556,6 +596,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
       spentAmount: Decimals.centsToMoney(spentCents),
       remainingBudget: Decimals.centsToMoney(remainingCents),
       inviteCode: jsonString(workspace['invite_code']),
+      inviteToken: jsonStringOrNull(workspace['invite_token']),
       billingCycle: billingCycle,
       pendingCount: pendingCount,
       purchasedCount: purchasedCount,
