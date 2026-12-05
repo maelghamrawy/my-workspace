@@ -383,7 +383,8 @@ void main() {
   });
 
   group('SharePlusReportGateway', () {
-    test('writes a temp file then invokes share with that path', () async {
+    test('writes into a unique bayt-share subdirectory then shares that path',
+        () async {
       final tempRoot =
           await Directory.systemTemp.createTemp('bayt-report-share-');
       addTearDown(() async {
@@ -393,6 +394,10 @@ void main() {
       ShareParams? captured;
       final gateway = SharePlusReportGateway(
         temporaryDirectory: () async => tempRoot,
+        shareSessionId: () => 'session-pdf',
+        // Keep the file around so PDF/Excel consumers can still read it.
+        cleanupDelay: const Duration(hours: 1),
+        scheduleCleanup: (_, _) {},
         share: (params) async {
           captured = params;
         },
@@ -405,7 +410,8 @@ void main() {
       );
       await gateway.share(file);
 
-      final expectedPath = '${tempRoot.path}/report-2026-11-2026-11.pdf';
+      final expectedPath =
+          '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}session-pdf/report-2026-11-2026-11.pdf';
       expect(File(expectedPath).existsSync(), isTrue);
       expect(File(expectedPath).readAsBytesSync(), [1, 2, 3, 4, 5]);
 
@@ -427,6 +433,8 @@ void main() {
       ShareParams? captured;
       final gateway = SharePlusReportGateway(
         temporaryDirectory: () async => tempRoot,
+        shareSessionId: () => 'session-evil',
+        scheduleCleanup: (_, _) {},
         share: (params) async {
           captured = params;
         },
@@ -442,8 +450,108 @@ void main() {
 
       expect(captured!.files!.single.name, 'dir_.._evil.pdf');
       expect(
-        File('${tempRoot.path}/dir_.._evil.pdf').existsSync(),
+        File(
+          '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}session-evil/dir_.._evil.pdf',
+        ).existsSync(),
         isTrue,
+      );
+    });
+
+    test('schedules delayed cleanup of the per-share directory after share',
+        () async {
+      final tempRoot =
+          await Directory.systemTemp.createTemp('bayt-report-share-');
+      addTearDown(() async {
+        if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
+      });
+
+      final pending = <Future<void> Function()>[];
+      final gateway = SharePlusReportGateway(
+        temporaryDirectory: () async => tempRoot,
+        shareSessionId: () => 'session-cleanup',
+        cleanupDelay: const Duration(seconds: 30),
+        scheduleCleanup: (delay, action) {
+          expect(delay, const Duration(seconds: 30));
+          pending.add(action);
+        },
+        share: (_) async {},
+      );
+
+      await gateway.share(
+        const ReportFile(
+          bytes: [1],
+          filename: 'bayt-summary-2026-11-unique.png',
+          mimeType: 'image/png',
+        ),
+      );
+
+      final shareDir = Directory(
+        '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}session-cleanup',
+      );
+      expect(shareDir.existsSync(), isTrue);
+      expect(pending, hasLength(1));
+
+      await pending.single();
+      expect(shareDir.existsSync(), isFalse);
+    });
+
+    test('sweeps stale bayt-share dirs and loose bayt-summary PNGs on next share',
+        () async {
+      final tempRoot =
+          await Directory.systemTemp.createTemp('bayt-report-share-');
+      addTearDown(() async {
+        if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
+      });
+
+      final staleDir = Directory(
+        '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}old',
+      );
+      await staleDir.create();
+      await File('${staleDir.path}/bayt-summary-2026-10-old.png')
+          .writeAsBytes([1]);
+      final loose = File('${tempRoot.path}/bayt-summary-2026-10.png');
+      await loose.writeAsBytes([2]);
+      final keep = File('${tempRoot.path}/unrelated.tmp');
+      await keep.writeAsBytes([3]);
+
+      final gateway = SharePlusReportGateway(
+        temporaryDirectory: () async => tempRoot,
+        shareSessionId: () => 'session-new',
+        scheduleCleanup: (_, _) {},
+        share: (_) async {},
+      );
+
+      await gateway.share(
+        const ReportFile(
+          bytes: [4],
+          filename: 'report.pdf',
+          mimeType: 'application/pdf',
+        ),
+      );
+
+      expect(staleDir.existsSync(), isFalse);
+      expect(loose.existsSync(), isFalse);
+      expect(keep.existsSync(), isTrue);
+      expect(
+        File(
+          '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}session-new/report.pdf',
+        ).existsSync(),
+        isTrue,
+      );
+    });
+
+    test('summaryShareFilename embeds cycle and a unique suffix', () {
+      expect(
+        summaryShareFilename('2026-11', uniqueSuffix: 'abc'),
+        'bayt-summary-2026-11-abc.png',
+      );
+      expect(
+        summaryShareFilename('2026-11', uniqueSuffix: '1'),
+        isNot(equals(summaryShareFilename('2026-11', uniqueSuffix: '2'))),
+      );
+      expect(
+        summaryShareFilename('2026-11'),
+        matches(RegExp(r'^bayt-summary-2026-11-\d+\.png$')),
       );
     });
   });

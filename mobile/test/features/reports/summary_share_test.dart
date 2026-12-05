@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:my_workspace/core/l10n/app_locales.dart';
 import 'package:my_workspace/core/theme/app_theme.dart';
+import 'package:my_workspace/features/reports/data/share_plus_gateway.dart';
 import 'package:my_workspace/features/reports/domain/report_models.dart';
 import 'package:my_workspace/features/reports/domain/summary_share_snapshot.dart';
 import 'package:my_workspace/features/reports/presentation/reports_controller.dart';
@@ -213,7 +214,7 @@ void main() {
         captured = snapshot;
         return ReportFile(
           bytes: const [137, 80, 78, 71],
-          filename: 'bayt-summary-${snapshot.cycle}.png',
+          filename: summaryShareFilename(snapshot.cycle, uniqueSuffix: 'test'),
           mimeType: 'image/png',
         );
       },
@@ -221,7 +222,7 @@ void main() {
 
     expect(captured?.hideAmounts, isTrue);
     expect(share.last?.mimeType, 'image/png');
-    expect(share.last?.filename, 'bayt-summary-2026-11.png');
+    expect(share.last?.filename, 'bayt-summary-2026-11-test.png');
     expect(container.read(reportsControllerProvider).sharingSummary, isFalse);
     expect(container.read(reportsControllerProvider).exportError, isNull);
   });
@@ -245,7 +246,8 @@ void main() {
           captured = snapshot;
           return ReportFile(
             bytes: const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-            filename: 'bayt-summary-${snapshot.cycle}.png',
+            filename:
+                summaryShareFilename(snapshot.cycle, uniqueSuffix: 'widget'),
             mimeType: 'image/png',
           );
         }),
@@ -269,10 +271,23 @@ void main() {
     expect(captured?.hideAmounts, isTrue);
     expect(captured?.cycle, '2026-11');
     expect(share.last?.mimeType, 'image/png');
-    expect(share.last?.filename, 'bayt-summary-2026-11.png');
+    expect(share.last?.filename, 'bayt-summary-2026-11-widget.png');
     expect(share.last?.bytes, isNotEmpty);
     expect(share.last!.bytes[0], 0x89);
     expect(share.last!.bytes[1], 0x50);
+  });
+
+  testWidgets('English hide-amounts card shows no absolute money strings',
+      (tester) async {
+    await _pumpCard(
+      tester,
+      snapshot: _snapshot(hideAmounts: true, arabic: false),
+      locale: AppLocales.english,
+    );
+    expect(find.text('2,350.00'), findsNothing);
+    expect(find.text('1,550.00'), findsNothing);
+    expect(find.text('6,000.00'), findsNothing);
+    expect(find.textContaining('%'), findsWidgets);
   });
 
   testWidgets('summary share card golden — English with amounts', (tester) async {

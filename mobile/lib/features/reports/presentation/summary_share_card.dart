@@ -8,7 +8,7 @@ import '../domain/summary_share_snapshot.dart';
 
 /// Branded monthly summary card for the system share sheet.
 ///
-/// Fixed 400×500 logical size (4:5, story/square friendly). Always light-themed
+/// Fixed 400×560 logical size (story/square friendly). Always light-themed
 /// when wrapped by [captureSummaryShareCard]; uses bundled IBM Plex fonts.
 class SummaryShareCard extends StatelessWidget {
   const SummaryShareCard({super.key, required this.snapshot});

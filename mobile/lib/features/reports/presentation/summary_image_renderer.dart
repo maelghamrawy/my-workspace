@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_locales.dart';
 import '../../../core/theme/app_theme.dart';
+import '../data/share_plus_gateway.dart';
 import '../domain/report_models.dart';
 import '../domain/summary_share_snapshot.dart';
 import 'summary_share_card.dart';
@@ -68,7 +69,7 @@ Future<ReportFile> captureSummaryShareCard(
     }
     return ReportFile(
       bytes: bytes.buffer.asUint8List(),
-      filename: 'bayt-summary-${snapshot.cycle}.png',
+      filename: summaryShareFilename(snapshot.cycle),
       mimeType: 'image/png',
     );
   } finally {
