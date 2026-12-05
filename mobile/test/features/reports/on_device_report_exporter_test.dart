@@ -495,7 +495,7 @@ void main() {
       expect(shareDir.existsSync(), isFalse);
     });
 
-    test('sweeps stale bayt-share dirs and loose bayt-summary PNGs on next share',
+    test('sweeps only aged bayt-share dirs and loose bayt-summary PNGs',
         () async {
       final tempRoot =
           await Directory.systemTemp.createTemp('bayt-report-share-');
@@ -503,20 +503,40 @@ void main() {
         if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
       });
 
+      final now = DateTime(2026, 12, 5, 12, 0, 0);
       final staleDir = Directory(
         '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}old',
       );
+      final freshDir = Directory(
+        '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}fresh',
+      );
       await staleDir.create();
-      await File('${staleDir.path}/bayt-summary-2026-10-old.png')
-          .writeAsBytes([1]);
-      final loose = File('${tempRoot.path}/bayt-summary-2026-10.png');
-      await loose.writeAsBytes([2]);
+      await freshDir.create();
+      await File('${staleDir.path}/old.png').writeAsBytes([1]);
+      await File('${freshDir.path}/fresh.png').writeAsBytes([1]);
+      final staleLoose = File('${tempRoot.path}/bayt-summary-2026-10.png');
+      final freshLoose = File('${tempRoot.path}/bayt-summary-2026-11-fresh.png');
+      await staleLoose.writeAsBytes([2]);
+      await freshLoose.writeAsBytes([2]);
       final keep = File('${tempRoot.path}/unrelated.tmp');
       await keep.writeAsBytes([3]);
+
+      Future<DateTime> modifiedAt(FileSystemEntity entity) async {
+        if (entity.path == staleDir.path || entity.path == staleLoose.path) {
+          return now.subtract(const Duration(minutes: 15));
+        }
+        if (entity.path == freshDir.path || entity.path == freshLoose.path) {
+          return now.subtract(const Duration(minutes: 1));
+        }
+        return now;
+      }
 
       final gateway = SharePlusReportGateway(
         temporaryDirectory: () async => tempRoot,
         shareSessionId: () => 'session-new',
+        clock: () => now,
+        staleThreshold: const Duration(minutes: 10),
+        modifiedAt: modifiedAt,
         scheduleCleanup: (_, _) {},
         share: (_) async {},
       );
@@ -530,7 +550,9 @@ void main() {
       );
 
       expect(staleDir.existsSync(), isFalse);
-      expect(loose.existsSync(), isFalse);
+      expect(staleLoose.existsSync(), isFalse);
+      expect(freshDir.existsSync(), isTrue);
+      expect(freshLoose.existsSync(), isTrue);
       expect(keep.existsSync(), isTrue);
       expect(
         File(
@@ -538,6 +560,43 @@ void main() {
         ).existsSync(),
         isTrue,
       );
+    });
+
+    test('sweep never deletes the current session directory', () async {
+      final tempRoot =
+          await Directory.systemTemp.createTemp('bayt-report-share-');
+      addTearDown(() async {
+        if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
+      });
+
+      final now = DateTime(2026, 12, 5, 12, 0, 0);
+      final current = Directory(
+        '${tempRoot.path}/${SharePlusReportGateway.shareDirPrefix}session-current',
+      );
+      await current.create();
+      await File('${current.path}/keep.png').writeAsBytes([1]);
+
+      final gateway = SharePlusReportGateway(
+        temporaryDirectory: () async => tempRoot,
+        shareSessionId: () => 'session-current',
+        clock: () => now,
+        staleThreshold: const Duration(minutes: 10),
+        // Even if mtime looks ancient, the excluded session must survive.
+        modifiedAt: (_) async => now.subtract(const Duration(hours: 2)),
+        scheduleCleanup: (_, _) {},
+        share: (_) async {},
+      );
+
+      await gateway.share(
+        const ReportFile(
+          bytes: [9],
+          filename: 'report.pdf',
+          mimeType: 'application/pdf',
+        ),
+      );
+
+      expect(current.existsSync(), isTrue);
+      expect(File('${current.path}/report.pdf').existsSync(), isTrue);
     });
 
     test('summaryShareFilename embeds cycle and a unique suffix', () {

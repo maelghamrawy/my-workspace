@@ -18,23 +18,35 @@ typedef ReportShareCleanupScheduler = void Function(
   Future<void> Function() action,
 );
 
+/// Resolves the last-modified time of a temp artifact. Injectable for tests.
+typedef ReportShareModifiedAt = Future<DateTime> Function(
+  FileSystemEntity entity,
+);
+
 /// Writes the export into a unique temp subdirectory, opens the platform share
 /// sheet, then schedules delayed deletion of that subdirectory.
 ///
-/// Also sweeps stale `bayt-share-*` directories and loose `bayt-summary-*.png`
-/// files left from earlier shares (PDF/Excel use the same gated path).
+/// Also sweeps **aged** `bayt-share-*` directories and loose `bayt-summary-*.png`
+/// files left from earlier shares (PDF/Excel use the same gated path). Fresh
+/// grace-period dirs are left alone so share targets can keep reading them.
 class SharePlusReportGateway implements ReportShareGateway {
   SharePlusReportGateway({
     Future<Directory> Function()? temporaryDirectory,
     ReportShareInvoker? share,
     Duration cleanupDelay = const Duration(seconds: 30),
+    Duration staleThreshold = const Duration(minutes: 10),
     ReportShareCleanupScheduler? scheduleCleanup,
     String Function()? shareSessionId,
+    DateTime Function()? clock,
+    ReportShareModifiedAt? modifiedAt,
   })  : _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
         _share = share ?? _defaultShare,
         _cleanupDelay = cleanupDelay,
+        _staleThreshold = staleThreshold,
         _scheduleCleanup = scheduleCleanup ?? _defaultScheduleCleanup,
-        _shareSessionId = shareSessionId ?? _defaultShareSessionId;
+        _shareSessionId = shareSessionId ?? _defaultShareSessionId,
+        _clock = clock ?? DateTime.now,
+        _modifiedAt = modifiedAt ?? _defaultModifiedAt;
 
   /// Prefix for per-share temp directories under the OS temp root.
   static const shareDirPrefix = 'bayt-share-';
@@ -45,8 +57,11 @@ class SharePlusReportGateway implements ReportShareGateway {
   final Future<Directory> Function() _temporaryDirectory;
   final ReportShareInvoker _share;
   final Duration _cleanupDelay;
+  final Duration _staleThreshold;
   final ReportShareCleanupScheduler _scheduleCleanup;
   final String Function() _shareSessionId;
+  final DateTime Function() _clock;
+  final ReportShareModifiedAt _modifiedAt;
 
   static Future<void> _defaultShare(ShareParams params) =>
       SharePlus.instance.share(params);
@@ -59,7 +74,7 @@ class SharePlusReportGateway implements ReportShareGateway {
       try {
         await action();
       } catch (_) {
-        // Best-effort: temp files are also swept on the next share.
+        // Best-effort: aged artifacts are also swept on a later share.
       }
     });
   }
@@ -70,12 +85,17 @@ class SharePlusReportGateway implements ReportShareGateway {
     return '$now-$random';
   }
 
+  static Future<DateTime> _defaultModifiedAt(FileSystemEntity entity) async {
+    final stat = await entity.stat();
+    return stat.modified;
+  }
+
   @override
   Future<void> share(ReportFile file) async {
     final root = await _temporaryDirectory();
-    await sweepStaleShareArtifacts(root);
-
     final sessionId = _shareSessionId();
+    await sweepStaleShareArtifacts(root, excludeSessionId: sessionId);
+
     final shareDir = Directory('${root.path}/$shareDirPrefix$sessionId');
     await shareDir.create(recursive: true);
 
@@ -102,24 +122,46 @@ class SharePlusReportGateway implements ReportShareGateway {
     }
   }
 
-  /// Removes prior `bayt-share-*` directories and loose `bayt-summary-*.png` files.
+  /// Removes `bayt-share-*` directories and loose `bayt-summary-*.png` files whose
+  /// mtime is older than [staleThreshold] (default 10 minutes).
   ///
-  /// Called at the start of each [share]. Public for unit tests.
-  Future<void> sweepStaleShareArtifacts(Directory root) async {
+  /// Never deletes the directory for [excludeSessionId] (the share about to
+  /// start). Called at the start of each [share]. Public for unit tests.
+  Future<void> sweepStaleShareArtifacts(
+    Directory root, {
+    String? excludeSessionId,
+  }) async {
     if (!await root.exists()) return;
+    final cutoff = _clock().subtract(_staleThreshold);
+    final excludedName =
+        excludeSessionId == null ? null : '$shareDirPrefix$excludeSessionId';
     try {
       await for (final entity in root.list(followLinks: false)) {
         final name = entity.path.split(Platform.pathSeparator).last;
         if (entity is Directory && name.startsWith(shareDirPrefix)) {
-          await _deleteQuietly(entity);
+          if (excludedName != null && name == excludedName) continue;
+          if (await _isOlderThan(entity, cutoff)) {
+            await _deleteQuietly(entity);
+          }
         } else if (entity is File &&
             name.startsWith(summaryFilePrefix) &&
             name.toLowerCase().endsWith('.png')) {
-          await _deleteQuietly(entity);
+          if (await _isOlderThan(entity, cutoff)) {
+            await _deleteQuietly(entity);
+          }
         }
       }
     } catch (_) {
       // Best-effort sweep.
+    }
+  }
+
+  Future<bool> _isOlderThan(FileSystemEntity entity, DateTime cutoff) async {
+    try {
+      final modified = await _modifiedAt(entity);
+      return modified.isBefore(cutoff);
+    } catch (_) {
+      return false;
     }
   }
 
