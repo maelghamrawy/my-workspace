@@ -21,6 +21,8 @@ This document is the single source of truth for system shape before Build. Backe
 | Unified Pending Orders | Cross-workspace list of all `status = pending` orders |
 | Invite code | Short typed join code (`invite_code`). Join grants full member access |
 | Invite token | Unguessable deep-link secret (`invite_token`); see `docs/INVITE_LINKS.md` |
+| Notification outbox | Server-only push queue with dedupe keys; see `docs/ENGAGEMENT_NOTIFICATIONS.md` |
+| Billing period | Spend window `YYYY-MM` = `COALESCE(active_month, current UTC month)` |
 
 ## 3. System context
 

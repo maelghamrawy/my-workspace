@@ -22,7 +22,7 @@ Collaborative household shopping, monthly budget, and product consumption tracke
 
 ### 1. Supabase project
 
-Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0006`, enable `pg_cron`, deploy Edge Functions, configure Firebase FCM. Invite link hosting: [`docs/INVITE_LINKS.md`](docs/INVITE_LINKS.md).
+Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0007`, enable `pg_cron` / `pg_net`, deploy Edge Functions, configure Firebase FCM and the notification worker secret. Invite link hosting: [`docs/INVITE_LINKS.md`](docs/INVITE_LINKS.md). Engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](docs/ENGAGEMENT_NOTIFICATIONS.md).
 
 ### 2. Flutter
 
@@ -53,6 +53,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_tes
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rotate_invite_token_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/engagement_notifications_test.sql
 ```
 
 ### 4. iOS App Store builds (no local Mac)
