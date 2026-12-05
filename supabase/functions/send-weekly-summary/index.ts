@@ -3,25 +3,19 @@
  * Preferred production path: pg_cron → public.run_weekly_summary_job()
  * (enqueues per-user outbox rows, then dispatches process-notification-outbox).
  *
- * This function is useful for manual smoke tests with NOTIFICATION_WORKER_SECRET.
+ * Deploy with verify_jwt=false (config.toml / --no-verify-jwt). Auth is
+ * NOTIFICATION_WORKER_SECRET only — no browser CORS.
  */
-import {
-  errorResponse,
-  handleCorsPreflight,
-  jsonResponse,
-} from '../_shared/cors.ts';
 import {
   createAdminClient,
   HttpError,
 } from '../_shared/supabaseClient.ts';
 import { requireWorkerSecret } from '../_shared/workerAuth.ts';
+import { workerError, workerJson } from '../_shared/workerHttp.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  const preflight = handleCorsPreflight(req);
-  if (preflight) return preflight;
-
   if (req.method !== 'POST') {
-    return errorResponse('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
+    return workerError('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
   }
 
   try {
@@ -33,12 +27,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       throw new HttpError(500, `run_weekly_summary_job failed: ${error.message}`);
     }
 
-    return jsonResponse({ ok: true, result: data }, 200);
+    return workerJson({ ok: true, result: data }, 200);
   } catch (err) {
     if (err instanceof HttpError) {
-      return errorResponse(err.message, err.status, err.code);
+      return workerError(err.message, err.status, err.code);
     }
     const message = err instanceof Error ? err.message : 'Internal server error';
-    return errorResponse(message, 500, 'INTERNAL_ERROR');
+    return workerError(message, 500, 'INTERNAL_ERROR');
   }
 });

@@ -97,9 +97,10 @@ export function weeklySummaryCopy(input: {
   const pending = Math.max(0, Math.floor(Number(input.pendingOrders) || 0));
 
   if (lang === 'ar') {
+    const pendingLabel = pending === 1 ? 'طلب معلّق' : 'طلبات معلّقة';
     return {
       title: 'ملخص أسبوعي',
-      body: `صرف الفترة الحالية ${spent}، وفيه ${pending} طلبات معلّقة عبر مساحاتك.`,
+      body: `صرف الفترة الحالية ${spent}، وفيه ${pending} ${pendingLabel} عبر مساحاتك.`,
     };
   }
   return {

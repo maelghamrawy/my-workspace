@@ -15,6 +15,7 @@ Migrations live in `supabase/migrations/`:
 5. `0005_invite_token.sql` — Unguessable `invite_token` + `join_workspace_by_token` for deep-link invites (typed `invite_code` unchanged).
 6. `0006_rotate_invite_token.sql` — Member-only `rotate_invite_token` to invalidate prior deep links.
 7. `0007_engagement_notifications.sql` — Budget / weekly / new-order outbox, preferences RLS, pg_cron + pg_net dispatch (Issue #33). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
+8. `0008_notification_worker_config.sql` — Private worker URL/secret config (not a readable GUC) + function-name allowlist.
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -27,7 +28,7 @@ supabase db push
 
 1. Open your project in the [Supabase Dashboard](https://supabase.com/dashboard).
 2. Navigate to **SQL Editor**.
-3. Run each migration file in order (`0001` → `0007`).
+3. Run each migration file in order (`0001` → `0008`).
 
 ### Local SQL tests (Postgres 16)
 
@@ -36,7 +37,7 @@ supabase db push
 createdb myworkspace_supabase_test
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
-# …apply 0002–0007 in order…
+# …apply 0002–0008 in order…
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
@@ -44,6 +45,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.s
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rotate_invite_token_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/engagement_notifications_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_worker_config_test.sql
 ```
 
 Invite deep links / WhatsApp share / owner hosting steps: [`docs/INVITE_LINKS.md`](INVITE_LINKS.md).
@@ -92,10 +94,12 @@ supabase secrets set NOTIFICATION_WORKER_SECRET='<long-random-string>'
 
 ```bash
 supabase functions deploy notify-shopping
-supabase functions deploy process-notification-outbox
-supabase functions deploy send-weekly-summary
+supabase functions deploy process-notification-outbox --no-verify-jwt
+supabase functions deploy send-weekly-summary --no-verify-jwt
 supabase functions deploy delete-account
 ```
+
+Worker auth uses `NOTIFICATION_WORKER_SECRET` (not a user JWT). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md) for `private.set_notification_worker_config`.
 
 ---
 

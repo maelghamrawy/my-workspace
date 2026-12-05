@@ -74,12 +74,20 @@ Deno.test('weeklySummaryCopy pluralizes pending orders in English', () => {
   });
   assertStringIncludes(many.body, '3 pending orders');
 
-  const ar = weeklySummaryCopy({
+  const arMany = weeklySummaryCopy({
     locale: 'ar-EG',
     totalSpent: 10,
     pendingOrders: 2,
   });
-  assertEquals(ar.title, 'ملخص أسبوعي');
+  assertEquals(arMany.title, 'ملخص أسبوعي');
+  assertStringIncludes(arMany.body, 'طلبات معلّقة');
+
+  const arOne = weeklySummaryCopy({
+    locale: 'ar-EG',
+    totalSpent: 10,
+    pendingOrders: 1,
+  });
+  assertStringIncludes(arOne.body, 'طلب معلّق');
 });
 
 Deno.test('formatAmount is finite-safe', () => {

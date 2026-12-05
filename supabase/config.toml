@@ -40,3 +40,11 @@ enable_signup = true
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
+
+# User-facing functions keep gateway JWT verification (default).
+# Server-to-server workers authenticate with NOTIFICATION_WORKER_SECRET instead.
+[functions.process-notification-outbox]
+verify_jwt = false
+
+[functions.send-weekly-summary]
+verify_jwt = false

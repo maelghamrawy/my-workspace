@@ -1,9 +1,4 @@
 import {
-  errorResponse,
-  handleCorsPreflight,
-  jsonResponse,
-} from '../_shared/cors.ts';
-import {
   loadFirebaseServiceAccountFromEnv,
   sendFcmToTokens,
 } from '../_shared/fcm.ts';
@@ -17,6 +12,7 @@ import {
   HttpError,
 } from '../_shared/supabaseClient.ts';
 import { requireWorkerSecret } from '../_shared/workerAuth.ts';
+import { workerError, workerJson } from '../_shared/workerHttp.ts';
 
 interface OutboxRow {
   id: string;
@@ -155,11 +151,8 @@ async function loadUserTarget(
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  const preflight = handleCorsPreflight(req);
-  if (preflight) return preflight;
-
   if (req.method !== 'POST') {
-    return errorResponse('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
+    return workerError('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
   }
 
   try {
@@ -176,7 +169,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const rows = (claimed ?? []) as OutboxRow[];
     if (rows.length === 0) {
-      return jsonResponse({ processed: 0, sent: 0 }, 200);
+      return workerJson({ processed: 0, sent: 0 }, 200);
     }
 
     const serviceAccount = loadFirebaseServiceAccountFromEnv();
@@ -188,7 +181,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           p_error: 'FIREBASE_NOT_CONFIGURED',
         });
       }
-      return jsonResponse(
+      return workerJson(
         { processed: rows.length, sent: 0, skipped: 'FIREBASE_NOT_CONFIGURED' },
         200,
       );
@@ -243,7 +236,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
           }
         } else if (row.kind === 'new_order') {
           const workspaceId = asString(payload.workspace_id);
+          const orderId = asString(payload.order_id);
           const createdBy = asString(payload.created_by);
+
+          const { data: orderRow, error: orderError } = await admin
+            .from('orders')
+            .select('id, status')
+            .eq('id', orderId)
+            .maybeSingle();
+          if (orderError) {
+            throw new HttpError(500, `Failed to load order: ${orderError.message}`);
+          }
+          if (!orderRow || (orderRow as { status?: string }).status !== 'pending') {
+            await admin.rpc('complete_notification_outbox', {
+              p_id: row.id,
+              p_status: 'skipped',
+              p_error: 'ORDER_GONE_OR_NOT_PENDING',
+            });
+            continue;
+          }
+
           const members = await loadWorkspaceMembers(admin, workspaceId);
           const author = members.find((m) => m.user_id === createdBy);
           const authorName = author?.display_name?.trim() || '';
@@ -267,7 +279,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
               {
                 type: 'new_order',
                 workspace_id: workspaceId,
-                order_id: asString(payload.order_id),
+                order_id: orderId,
               },
             );
             sent += result.sent;
@@ -337,7 +349,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
     }
 
-    return jsonResponse(
+    return workerJson(
       {
         processed: rows.length,
         sent: totalSent,
@@ -347,9 +359,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   } catch (err) {
     if (err instanceof HttpError) {
-      return errorResponse(err.message, err.status, err.code);
+      return workerError(err.message, err.status, err.code);
     }
     const message = err instanceof Error ? err.message : 'Internal server error';
-    return errorResponse(message, 500, 'INTERNAL_ERROR');
+    return workerError(message, 500, 'INTERNAL_ERROR');
   }
 });
