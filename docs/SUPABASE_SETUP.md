@@ -115,7 +115,7 @@ Release / CI builds should pass the same dart-defines (see `.github/workflows/io
 
 ## 5. Configure Firebase in the Flutter Mobile App
 
-> **Important:** Do **not** commit `GoogleService-Info.plist` or `google-services.json` to version control if they contain production project credentials. The app's `PushNotificationService` degrades gracefully to a no-op when these files are absent (e.g., in CI or unit tests).
+> **Important:** Do **not** commit `GoogleService-Info.plist` or `google-services.json` to version control. Both paths are listed in `mobile/.gitignore`. The app's `PushNotificationService` degrades gracefully to a no-op when these files are absent (e.g., in CI or unit tests).
 
 ### 5.1 Android (`google-services.json`)
 
@@ -124,6 +124,7 @@ Release / CI builds should pass the same dart-defines (see `.github/workflows/io
    ```text
    mobile/android/app/google-services.json
    ```
+3. Gradle applies `com.google.gms.google-services` only when that file exists (`settings.gradle.kts` declares the plugin with `apply false`; `app/build.gradle.kts` applies it conditionally). Fresh clones and CI without the JSON still configure/build; FCM remains a no-op until the file is present.
 
 ### 5.2 iOS (`GoogleService-Info.plist` & Apple APNs)
 
@@ -132,10 +133,12 @@ Release / CI builds should pass the same dart-defines (see `.github/workflows/io
    ```text
    mobile/ios/Runner/GoogleService-Info.plist
    ```
+   The Xcode Runner target already references this file in **Copy Bundle Resources** so it is packaged when present.
 3. Configure Apple Push Notification service (APNs) for iOS delivery:
    - In [Apple Developer Portal](https://developer.apple.com/account/resources/authkeys/list), create an **APNs Auth Key (`.p8`)** and note your **Key ID** and **Team ID**.
    - In Firebase Console → **Project Settings → Cloud Messaging → Apple app configuration**, upload the `.p8` key and enter the Key ID and Team ID.
    - In Xcode (`mobile/ios/Runner.xcworkspace`), enable **Push Notifications** and **Background Modes → Remote notifications** under **Signing & Capabilities**.
+4. For GitHub Actions IPA builds, optionally set repository secret `GOOGLE_SERVICE_INFO_PLIST_BASE64` (base64 of the plist). When unset, the workflow prints a notice, writes a stub plist so the Xcode resource reference still resolves, and push stays a no-op.
 
 ---
 
@@ -167,13 +170,49 @@ Release / CI builds should pass the same dart-defines (see `.github/workflows/io
 
 Use `.github/workflows/ios-build.yml` on `macos-latest` runners. Configure the secrets listed in that file's header (certificate `.p12`, provisioning profile, App Store Connect API key — **by secret name only**).
 
-**Triggers (CI-safe):** `workflow_dispatch` (manual) and pushes of tags matching `ios-v*` only. It does **not** run on ordinary pushes/PRs to `supabase` or `main`. If Apple secrets are missing when it does run, signing/build steps are skipped with a notice instead of failing the job.
+**Triggers (CI-safe):** `workflow_dispatch` (manual) and pushes of tags matching `ios-v*` only. It does **not** run on ordinary pushes/PRs to `supabase` or `main`. If Apple secrets are missing when it does run, signing/build steps are skipped with a notice instead of failing the job. When Apple secrets **are** present, empty `SUPABASE_URL` / `SUPABASE_ANON_KEY` fail the job early (before the long IPA build) with a clear error.
+
+### Repository secrets
+
+| Secret | Required for signed build | Purpose |
+|--------|---------------------------|---------|
+| `APPLE_TEAM_ID` | Yes | ExportOptions / signing team |
+| `IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64` | Yes | Distribution `.p12` |
+| `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | Yes | `.p12` password |
+| `IOS_PROVISIONING_PROFILE_BASE64` | Yes | App Store `.mobileprovision` |
+| `SUPABASE_URL` | Yes (when Apple secrets present) | `--dart-define` for release |
+| `SUPABASE_ANON_KEY` | Yes (when Apple secrets present) | `--dart-define` for release |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | No | Firebase `GoogleService-Info.plist`; omit → notice + stub, push no-op |
+| `APP_STORE_CONNECT_API_KEY_ID` | No (TestFlight only) | ASC API key id |
+| `APP_STORE_CONNECT_API_ISSUER_ID` | No (TestFlight only) | ASC issuer |
+| `APP_STORE_CONNECT_API_KEY_P8` | No (TestFlight only) | Base64 `.p8` private key |
+
+### Base64 encode on Windows (PowerShell)
+
+Copy each file to the clipboard as base64, then paste into the GitHub secret value:
+
+```powershell
+# Distribution certificate (.p12)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKeyOrDist.p12")) | Set-Clipboard
+
+# Provisioning profile
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("MyWorkspace_AppStore.mobileprovision")) | Set-Clipboard
+
+# App Store Connect API private key (.p8) — optional TestFlight upload
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXXXXXXXX.p8")) | Set-Clipboard
+
+# Firebase iOS config (optional FCM on CI)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("GoogleService-Info.plist")) | Set-Clipboard
+```
+
+macOS / Linux equivalent: `base64 -i GoogleService-Info.plist | pbcopy` (macOS) or `base64 -w0 google-services.json` (Linux).
 
 Manual owner steps:
 
 1. Apple Developer Program membership + App Store Connect app record.
 2. Create iOS Distribution certificate + App Store provisioning profile for `com.myworkspace.myWorkspace`.
-3. Base64-encode the `.p12` and `.mobileprovision` into GitHub Actions secrets.
+3. Base64-encode the `.p12` and `.mobileprovision` into GitHub Actions secrets (PowerShell examples above).
 4. Create an App Store Connect API key (`.p8`) for optional TestFlight upload.
-5. Set `SUPABASE_URL` / `SUPABASE_ANON_KEY` secrets for release dart-defines.
-6. Run **Actions → iOS Build** → `workflow_dispatch` (optionally tick Upload to TestFlight).
+5. Set `SUPABASE_URL` / `SUPABASE_ANON_KEY` secrets for release dart-defines (required once Apple signing secrets are configured).
+6. Optionally set `GOOGLE_SERVICE_INFO_PLIST_BASE64` for FCM on the IPA.
+7. Run **Actions → iOS Build** → `workflow_dispatch` (optionally tick Upload to TestFlight).
