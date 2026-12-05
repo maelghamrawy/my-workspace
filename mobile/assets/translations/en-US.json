@@ -204,7 +204,18 @@
     "exportTitle": "Download this month",
     "exportBody": "Share a PDF or Excel file of this month.",
     "exportPdf": "PDF",
-    "exportExcel": "Excel"
+    "exportExcel": "Excel",
+    "shareSummaryTitle": "Share summary",
+    "shareSummaryBody": "A branded image for WhatsApp, Instagram, and more. Nothing is uploaded.",
+    "shareSummary": "Share summary",
+    "hideAmounts": "Hide amounts (percentages only)",
+    "shareCardHeadline": "Monthly summary",
+    "shareCardSpentPercent": "{percent}% of budget",
+    "shareCardOfBudget": "Spent {percent}% of this month's budget",
+    "shareCardByWorkspace": "By workspace",
+    "shareCardTopItems": "Top items",
+    "shareCardPercentOnly": "{percent}%",
+    "shareCardFooter": "Made with Bayt"
   },
   "settings": {
     "title": "Settings",

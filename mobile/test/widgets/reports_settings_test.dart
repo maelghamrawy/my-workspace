@@ -128,7 +128,11 @@ void main() {
       share: share,
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.dragUntilVisible(
+      find.byKey(const Key('export-pdf')),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
     await settle(tester);
     await tester.tap(find.byKey(const Key('export-pdf')));
     await settle(tester);
@@ -140,7 +144,19 @@ void main() {
       code: 'export_failed',
       message: 'nope',
     );
+    await tester.dragUntilVisible(
+      find.byKey(const Key('export-xlsx')),
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const Key('export-xlsx')));
+    await settle(tester);
+    await tester.dragUntilVisible(
+      find.text('Something went wrong on our side. Try again.'),
+      find.byType(ListView),
+      const Offset(0, 200),
+    );
     await settle(tester);
     expect(find.text('Something went wrong on our side. Try again.'), findsOneWidget);
   });

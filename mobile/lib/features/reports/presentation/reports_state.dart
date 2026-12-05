@@ -14,6 +14,7 @@ class ReportsState extends Equatable {
     this.loading = true,
     this.error,
     this.exporting,
+    this.sharingSummary = false,
     this.exportError,
   });
 
@@ -24,6 +25,7 @@ class ReportsState extends Equatable {
   final bool loading;
   final AppException? error;
   final ReportExportKind? exporting;
+  final bool sharingSummary;
   final AppException? exportError;
 
   ReportsState copyWith({
@@ -36,6 +38,7 @@ class ReportsState extends Equatable {
     bool clearError = false,
     ReportExportKind? exporting,
     bool clearExporting = false,
+    bool? sharingSummary,
     AppException? exportError,
     bool clearExportError = false,
   }) {
@@ -47,6 +50,7 @@ class ReportsState extends Equatable {
       loading: loading ?? this.loading,
       error: clearError ? null : error ?? this.error,
       exporting: clearExporting ? null : exporting ?? this.exporting,
+      sharingSummary: sharingSummary ?? this.sharingSummary,
       exportError: clearExportError ? null : exportError ?? this.exportError,
     );
   }
@@ -60,6 +64,7 @@ class ReportsState extends Equatable {
         loading,
         error,
         exporting,
+        sharingSummary,
         exportError,
       ];
 }
