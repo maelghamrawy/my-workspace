@@ -179,12 +179,17 @@ func workspacePayload(ws domain.Workspace) map[string]any {
 	if ws.ActiveMonth != nil {
 		activeMonth = *ws.ActiveMonth
 	}
+	var alertLabel any
+	if ws.AlertLabel != nil {
+		alertLabel = *ws.AlertLabel
+	}
 	return map[string]any{
 		"id":               ws.ID.String(),
 		"name":             ws.Name,
 		"type":             string(ws.Type),
 		"renewal_day":      renewalDay,
 		"active_month":     activeMonth,
+		"alert_label":      alertLabel,
 		"budget_amount":    domain.FormatMoney(mustMoney(ws.BudgetAmount)),
 		"spent_amount":     domain.FormatMoney(mustMoney(spent)),
 		"remaining_budget": domain.RemainingBudget(ws.BudgetAmount, spent),

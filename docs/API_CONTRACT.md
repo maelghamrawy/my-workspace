@@ -248,7 +248,8 @@ Recurring request:
   "name": "Groceries",
   "type": "recurring",
   "renewal_day": 1,
-  "budget_amount": "500.00"
+  "budget_amount": "500.00",
+  "alert_label": "I'm at the supermarket"
 }
 ```
 
@@ -259,9 +260,12 @@ One-time request:
   "name": "November Party",
   "type": "one_time",
   "active_month": "2026-11",
-  "budget_amount": "200.00"
+  "budget_amount": "200.00",
+  "alert_label": null
 }
 ```
+
+`alert_label` is optional (max 60 chars, trimmed). Null/omitted hides the in-app alert button.
 
 Response `201`: `Workspace` (includes generated `invite_code`). Creator becomes a member.
 
@@ -278,6 +282,7 @@ Response `200`: `Workspace` plus summary:
   "type": "recurring",
   "renewal_day": 1,
   "active_month": null,
+  "alert_label": "I'm at the supermarket",
   "budget_amount": "500.00",
   "spent_amount": "120.00",
   "remaining_budget": "380.00",
@@ -627,7 +632,7 @@ Response `200`:
 { "status": "ok" }
 ```
 
-Sends an FCM push to other members when a device token is registered.
+Sends an FCM push to other members of that workspace when a device token is registered. The notification title is the workspace name; the body is `{sender}: {alert_label}` from the workspace row. Returns validation error when `alert_label` is null/empty.
 
 ## 8. WebSocket
 

@@ -13,11 +13,15 @@ abstract class ShoppingRepository {
 
   Future<Workspace> getWorkspace(String id);
 
+  /// Updates workspace fields. [alertLabel] is applied only when
+  /// [setAlertLabel] is true (null clears; omit leaves the column unchanged).
   Future<Workspace> updateWorkspace({
     required String id,
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
+    bool setAlertLabel = false,
   });
 
   Future<void> deleteWorkspace(String id);

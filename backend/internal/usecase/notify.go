@@ -23,7 +23,7 @@ func NewNotifyUsecase(workspaces *repository.WorkspaceRepository, notifier PushN
 	return &NotifyUsecase{workspaces: workspaces, notifier: notifier}
 }
 
-// NotifyShopping alerts other members that the actor is at the supermarket.
+// NotifyShopping alerts other members using the workspace's custom alert_label.
 func (u *NotifyUsecase) NotifyShopping(ctx context.Context, actorID, workspaceID uuid.UUID) error {
 	ok, err := u.workspaces.IsMember(ctx, workspaceID, actorID)
 	if err != nil {
@@ -35,6 +35,13 @@ func (u *NotifyUsecase) NotifyShopping(ctx context.Context, actorID, workspaceID
 	ws, err := u.workspaces.GetByID(ctx, workspaceID, time.Now().UTC())
 	if err != nil {
 		return err
+	}
+	alertLabel := ""
+	if ws.AlertLabel != nil {
+		alertLabel = strings.TrimSpace(*ws.AlertLabel)
+	}
+	if alertLabel == "" {
+		return domain.Wrap(domain.ErrValidation, "validation_failed", "workspace has no alert_label")
 	}
 	actor, err := u.workspaces.ListMembers(ctx, workspaceID)
 	if err != nil {
@@ -56,8 +63,8 @@ func (u *NotifyUsecase) NotifyShopping(ctx context.Context, actorID, workspaceID
 		return nil
 	}
 	return u.notifier.Notify(ctx, tokens,
-		"Shopping now",
-		actorName+" is at the supermarket for "+ws.Name,
+		ws.Name,
+		actorName+": "+alertLabel,
 		map[string]string{
 			"type":         "notify.shopping",
 			"workspace_id": workspaceID.String(),

@@ -45,3 +45,21 @@ func TestValidateWorkspaceCreate(t *testing.T) {
 		t.Fatal("expected error for renewal_day on one_time")
 	}
 }
+
+func TestNormalizeAlertLabel(t *testing.T) {
+	got, err := domain.NormalizeAlertLabel("   ")
+	if err != nil || got != nil {
+		t.Fatalf("blank should clear: got=%v err=%v", got, err)
+	}
+	got, err = domain.NormalizeAlertLabel("  at the airport  ")
+	if err != nil || got == nil || *got != "at the airport" {
+		t.Fatalf("trim failed: got=%v err=%v", got, err)
+	}
+	long := make([]rune, domain.MaxAlertLabelLen+1)
+	for i := range long {
+		long[i] = 'x'
+	}
+	if _, err := domain.NormalizeAlertLabel(string(long)); err == nil {
+		t.Fatal("expected over-long alert_label error")
+	}
+}

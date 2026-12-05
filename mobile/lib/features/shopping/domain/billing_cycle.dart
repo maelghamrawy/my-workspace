@@ -34,6 +34,7 @@ class WorkspaceDraft {
     required this.name,
     required this.renewalDay,
     this.budgetAmount = '',
+    this.alertLabel = '',
   })  : type = WorkspaceKind.recurring,
         activeMonth = null;
 
@@ -41,14 +42,27 @@ class WorkspaceDraft {
     required this.name,
     required this.activeMonth,
     this.budgetAmount = '',
+    this.alertLabel = '',
   })  : type = WorkspaceKind.oneTime,
         renewalDay = null;
+
+  static const maxAlertLabelLength = 60;
 
   final String name;
   final WorkspaceKind type;
   final int? renewalDay;
   final String? activeMonth;
   final String budgetAmount;
+  final String alertLabel;
+
+  /// Trimmed alert text, or null when blank.
+  String? get normalizedAlertLabel => normalizeAlertLabel(alertLabel);
+
+  static String? normalizeAlertLabel(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    return trimmed;
+  }
 
   bool get isValid {
     if (name.trim().isEmpty || name.trim().length > 160) return false;
@@ -56,6 +70,8 @@ class WorkspaceDraft {
         Decimals.moneyToCents(budgetAmount.trim()) == null) {
       return false;
     }
+    final alert = alertLabel.trim();
+    if (alert.length > maxAlertLabelLength) return false;
     switch (type) {
       case WorkspaceKind.recurring:
         final day = renewalDay;

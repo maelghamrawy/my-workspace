@@ -11,6 +11,7 @@ Migrations live in `supabase/migrations/`:
 1. `0001_schema_and_rls.sql` — Tables, auth profile trigger, and strict Row-Level Security (RLS) policies.
 2. `0002_rpc_and_cron.sql` — RPC functions (`create_workspace_with_member`, `join_workspace_by_code`, `purchase_order`, `get_reports_summary`, `get_consumption_report`, monthly budget renewal) and `pg_cron` schedule.
 3. `0003_rls_hardening_and_grants.sql` — FORCE RLS, explicit `authenticated` / `service_role` grants, and RPC lockdown (Issue #22 audit).
+4. `0004_workspace_alert_label.sql` — Optional per-workspace `alert_label` for the custom notify button / FCM body.
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -35,6 +36,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_r
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
 ```
 
 ---
@@ -53,7 +55,7 @@ Monthly recurring budget renewal relies on `pg_cron`:
 
 The Edge Functions live in `supabase/functions/`:
 
-- `notify-shopping` — Sends FCM HTTP v1 push notifications to other workspace members when a member starts a shopping trip.
+- `notify-shopping` — Sends FCM HTTP v1 push notifications to other members of the caller's workspace using that workspace's custom `alert_label` (membership verified server-side).
 - `delete-account` — Permanently deletes the authenticated user from `auth.users` (cascading `profiles` and `workspace_members`), satisfying Apple App Store Guideline 5.1.1(v).
 
 ### 3.1 Create a Firebase Service Account Key

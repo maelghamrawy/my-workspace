@@ -16,7 +16,6 @@ const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
 interface NotifyShoppingPayload {
   workspace_id?: unknown;
-  message?: unknown;
 }
 
 interface FirebaseServiceAccount {
@@ -188,11 +187,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const customMessage =
-      typeof payload.message === 'string' && payload.message.trim().length > 0
-        ? payload.message.trim()
-        : null;
-
     const adminClient = createAdminClient();
 
     // Verify caller is a member of the workspace
@@ -214,11 +208,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // Fetch workspace name and caller profile in parallel
+    // Fetch workspace (name + alert_label) and caller profile in parallel
     const [workspaceRes, profileRes, membersRes] = await Promise.all([
       adminClient
         .from('workspaces')
-        .select('name')
+        .select('name, alert_label')
         .eq('id', workspaceId)
         .maybeSingle(),
       adminClient
@@ -240,15 +234,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
       throw new HttpError(500, 'Failed to load workspace members');
     }
 
+    const alertLabel =
+      typeof workspaceRes.data.alert_label === 'string'
+        ? workspaceRes.data.alert_label.trim()
+        : '';
+    if (!alertLabel) {
+      return errorResponse(
+        'This workspace has no alert text configured',
+        400,
+        'ALERT_LABEL_REQUIRED',
+      );
+    }
+
     const rawDisplayName = profileRes.data?.display_name?.trim() ?? '';
     const emailPrefix =
       (profileRes.data?.email ?? user.email ?? '').split('@')[0]?.trim() ?? '';
     const displayName = rawDisplayName || emailPrefix || 'Someone';
 
+    // Title = workspace name; body = sender + custom alert text.
     const title = workspaceRes.data.name;
-    const body =
-      customMessage ??
-      `${displayName} is at the store — add any last-minute items!`;
+    const body = `${displayName}: ${alertLabel}`;
 
     const tokenSet = new Set<string>();
     const rows = (membersRes.data ?? []) as unknown as MemberProfileRow[];

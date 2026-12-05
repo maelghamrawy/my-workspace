@@ -80,6 +80,7 @@ void main() {
             'p_type': 'recurring',
             'p_budget_amount': 500.0,
             'p_renewal_day': 15,
+            'p_alert_label': null,
           },
         ),
       ).called(1);
@@ -341,6 +342,79 @@ void main() {
               ),
         ),
       );
+    });
+  });
+
+  group('updateWorkspace alert_label partial updates', () {
+    Map<String, dynamic> workspaceRow({String? alertLabel}) => {
+          'id': 'ws-1',
+          'name': 'Groceries',
+          'type': 'recurring',
+          'budget_amount': 500,
+          'renewal_day': 15,
+          'active_month': '2026-12',
+          'invite_code': 'HOME7K',
+          'alert_label': alertLabel,
+          'created_at': '2026-01-01T00:00:00Z',
+        };
+
+    void stubUpdateReturning(Map<String, dynamic> row) {
+      when(() => workspacesTable.update(any())).thenAnswer(
+        (_) => FakePostgrestFilterBuilder<sb.PostgrestList>(row),
+      );
+      when(() => ordersTable.select(any())).thenAnswer(
+        (_) => FakePostgrestFilterBuilder<sb.PostgrestList>(<Map<String, dynamic>>[]),
+      );
+    }
+
+    test('omits alert_label when setAlertLabel is false', () async {
+      stubUpdateReturning(workspaceRow(alertLabel: "I'm at the supermarket"));
+
+      final updated = await repo.updateWorkspace(
+        id: 'ws-1',
+        name: 'Renamed',
+      );
+
+      final captured = verify(() => workspacesTable.update(captureAny()))
+          .captured
+          .single as Map<String, dynamic>;
+      expect(captured.containsKey('alert_label'), isFalse);
+      expect(captured['name'], 'Renamed');
+      expect(updated.alertLabel, "I'm at the supermarket");
+    });
+
+    test('sets alert_label when setAlertLabel is true', () async {
+      stubUpdateReturning(workspaceRow(alertLabel: "I'm at the airport"));
+
+      final updated = await repo.updateWorkspace(
+        id: 'ws-1',
+        alertLabel: "I'm at the airport",
+        setAlertLabel: true,
+      );
+
+      final captured = verify(() => workspacesTable.update(captureAny()))
+          .captured
+          .single as Map<String, dynamic>;
+      expect(captured['alert_label'], "I'm at the airport");
+      expect(updated.alertLabel, "I'm at the airport");
+    });
+
+    test('clears alert_label when setAlertLabel is true and value is null',
+        () async {
+      stubUpdateReturning(workspaceRow());
+
+      final updated = await repo.updateWorkspace(
+        id: 'ws-1',
+        alertLabel: null,
+        setAlertLabel: true,
+      );
+
+      final captured = verify(() => workspacesTable.update(captureAny()))
+          .captured
+          .single as Map<String, dynamic>;
+      expect(captured.containsKey('alert_label'), isTrue);
+      expect(captured['alert_label'], isNull);
+      expect(updated.hasAlertLabel, isFalse);
     });
   });
 

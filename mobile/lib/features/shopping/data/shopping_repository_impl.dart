@@ -26,6 +26,7 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
       'budget_amount': draft.budgetAmount.trim().isEmpty
           ? '0.00'
           : draft.budgetAmount.trim(),
+      'alert_label': draft.normalizedAlertLabel,
     };
     if (draft.type == WorkspaceKind.recurring) {
       body['renewal_day'] = draft.renewalDay;
@@ -53,6 +54,8 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
+    bool setAlertLabel = false,
   }) async {
     return Workspace.fromJson(
       await _send(
@@ -62,6 +65,8 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
             'name': ?name,
             'budget_amount': ?budgetAmount,
             'renewal_day': ?renewalDay,
+            if (setAlertLabel)
+              'alert_label': WorkspaceDraft.normalizeAlertLabel(alertLabel),
           },
         ),
       ),

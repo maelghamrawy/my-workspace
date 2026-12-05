@@ -28,8 +28,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .from('workspaces')
           .select(
             '''
-            id, name, type, budget_amount, renewal_day, active_month, 
-            invite_code, created_at
+            id, name, type, budget_amount, renewal_day, active_month,
+            invite_code, alert_label, created_at
             ''',
           )
           .order('created_at', ascending: true);
@@ -61,6 +61,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
               ? null
               : num.parse(draft.budgetAmount.trim()),
           'p_renewal_day': draft.renewalDay,
+          'p_alert_label': draft.normalizedAlertLabel,
         },
       );
 
@@ -103,8 +104,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .from('workspaces')
           .select(
             '''
-            id, name, type, budget_amount, renewal_day, active_month, 
-            invite_code, created_at
+            id, name, type, budget_amount, renewal_day, active_month,
+            invite_code, alert_label, created_at
             ''',
           )
           .eq('id', id)
@@ -122,6 +123,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
+    bool setAlertLabel = false,
   }) async {
     return _guard(() async {
       final payload = <String, dynamic>{};
@@ -130,6 +133,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         payload['budget_amount'] = num.parse(budgetAmount.trim());
       }
       if (renewalDay != null) payload['renewal_day'] = renewalDay;
+      if (setAlertLabel) {
+        payload['alert_label'] = WorkspaceDraft.normalizeAlertLabel(alertLabel);
+      }
 
       final row = await _client
           .from('workspaces')
@@ -137,8 +143,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           .eq('id', id)
           .select(
             '''
-            id, name, type, budget_amount, renewal_day, active_month, 
-            invite_code, created_at
+            id, name, type, budget_amount, renewal_day, active_month,
+            invite_code, alert_label, created_at
             ''',
           )
           .single();
@@ -543,6 +549,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           : WorkspaceKind.recurring,
       renewalDay: jsonInt(workspace['renewal_day']),
       activeMonth: jsonStringOrNull(workspace['active_month']),
+      alertLabel: WorkspaceDraft.normalizeAlertLabel(
+        jsonStringOrNull(workspace['alert_label']),
+      ),
       budgetAmount: Decimals.centsToMoney(budgetCents),
       spentAmount: Decimals.centsToMoney(spentCents),
       remainingBudget: Decimals.centsToMoney(remainingCents),

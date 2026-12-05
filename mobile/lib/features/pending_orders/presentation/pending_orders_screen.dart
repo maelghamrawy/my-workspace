@@ -70,12 +70,15 @@ class _PendingOrdersScreenState extends ConsumerState<PendingOrdersScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                PrimaryButton(
-                  label: 'workspace.atStore'.tr(),
-                  icon: Icons.shopping_cart_outlined,
-                  loading: _notifying,
-                  onPressed: visible.isEmpty ? null : () => _notify(visible),
-                ),
+                if (_alertTargets(shopping.home, visible).isNotEmpty)
+                  PrimaryButton(
+                    label: _alertButtonLabel(shopping.home, visible),
+                    icon: Icons.notifications_active_outlined,
+                    loading: _notifying,
+                    onPressed: () => _notify(
+                      _alertTargets(shopping.home, visible),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -203,12 +206,11 @@ class _PendingOrdersScreenState extends ConsumerState<PendingOrdersScreen> {
     );
   }
 
-  Future<void> _notify(List<ShopOrder> visible) async {
-    final ids = visible.map((order) => order.workspaceId).toSet();
+  Future<void> _notify(Set<String> workspaceIds) async {
     setState(() => _notifying = true);
     try {
       final notifier = ref.read(shoppingControllerProvider.notifier);
-      for (final id in ids) {
+      for (final id in workspaceIds) {
         await notifier.notifyShopping(id);
       }
       if (mounted) {
@@ -225,6 +227,24 @@ class _PendingOrdersScreenState extends ConsumerState<PendingOrdersScreen> {
     } finally {
       if (mounted) setState(() => _notifying = false);
     }
+  }
+
+  Set<String> _alertTargets(List<Workspace> home, List<ShopOrder> visible) {
+    final ids = visible.map((order) => order.workspaceId).toSet();
+    return {
+      for (final workspace in home)
+        if (ids.contains(workspace.id) && workspace.hasAlertLabel) workspace.id,
+    };
+  }
+
+  String _alertButtonLabel(List<Workspace> home, List<ShopOrder> visible) {
+    final labels = <String>{
+      for (final workspace in home)
+        if (_alertTargets(home, visible).contains(workspace.id))
+          workspace.alertLabel!.trim(),
+    };
+    if (labels.length == 1) return labels.first;
+    return 'workspace.sendAlert'.tr();
   }
 
   String _name(List<Workspace> home, String id) {

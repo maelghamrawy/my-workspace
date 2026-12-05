@@ -16,6 +16,7 @@ class Workspace extends Equatable {
     required this.billingCycle,
     this.renewalDay,
     this.activeMonth,
+    this.alertLabel,
     this.pendingCount = 0,
     this.purchasedCount = 0,
     this.createdAt,
@@ -31,6 +32,9 @@ class Workspace extends Equatable {
       kind: kind,
       renewalDay: jsonInt(json['renewal_day']),
       activeMonth: jsonStringOrNull(json['active_month']),
+      alertLabel: WorkspaceDraft.normalizeAlertLabel(
+        jsonStringOrNull(json['alert_label']),
+      ),
       budgetAmount: _money(json['budget_amount']),
       spentAmount: _money(json['spent_amount']),
       remainingBudget: _money(json['remaining_budget']),
@@ -47,6 +51,8 @@ class Workspace extends Equatable {
   final WorkspaceKind kind;
   final int? renewalDay;
   final String? activeMonth;
+  /// Custom alert button / push body text. Null or empty hides the button.
+  final String? alertLabel;
   final String budgetAmount;
   final String spentAmount;
   final String remainingBudget;
@@ -57,6 +63,11 @@ class Workspace extends Equatable {
   final DateTime? createdAt;
 
   bool get isRecurring => kind == WorkspaceKind.recurring;
+
+  bool get hasAlertLabel {
+    final label = alertLabel?.trim();
+    return label != null && label.isNotEmpty;
+  }
 
   /// Mirrors Go `IsVisibleOnHome`: recurring always; one_time only in its cycle.
   bool isVisibleOnHome([DateTime? now]) {
@@ -93,6 +104,8 @@ class Workspace extends Equatable {
     String? spentAmount,
     String? remainingBudget,
     String? billingCycle,
+    String? alertLabel,
+    bool clearAlertLabel = false,
     int? pendingCount,
     int? purchasedCount,
   }) {
@@ -102,6 +115,7 @@ class Workspace extends Equatable {
       kind: kind,
       renewalDay: renewalDay ?? this.renewalDay,
       activeMonth: activeMonth,
+      alertLabel: clearAlertLabel ? null : (alertLabel ?? this.alertLabel),
       budgetAmount: budgetAmount ?? this.budgetAmount,
       spentAmount: spentAmount ?? this.spentAmount,
       remainingBudget: remainingBudget ?? this.remainingBudget,
@@ -125,6 +139,7 @@ class Workspace extends Equatable {
         kind,
         renewalDay,
         activeMonth,
+        alertLabel,
         budgetAmount,
         spentAmount,
         remainingBudget,

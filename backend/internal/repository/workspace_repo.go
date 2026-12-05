@@ -24,7 +24,7 @@ func NewWorkspaceRepository(pool *pgxpool.Pool) *WorkspaceRepository {
 	return &WorkspaceRepository{pool: pool}
 }
 
-func (r *WorkspaceRepository) Create(ctx context.Context, name string, typ domain.WorkspaceType, renewalDay *int16, activeMonth *string, budget string, createdBy uuid.UUID) (domain.Workspace, error) {
+func (r *WorkspaceRepository) Create(ctx context.Context, name string, typ domain.WorkspaceType, renewalDay *int16, activeMonth *string, budget string, alertLabel *string, createdBy uuid.UUID) (domain.Workspace, error) {
 	var ws domain.Workspace
 	var err error
 	for attempt := 0; attempt < 5; attempt++ {
@@ -34,17 +34,17 @@ func (r *WorkspaceRepository) Create(ctx context.Context, name string, typ domai
 		}
 		err = r.pool.QueryRow(ctx, `
 WITH created AS (
-  INSERT INTO workspaces (name, type, renewal_day, active_month, budget_amount, invite_code, created_by)
-  VALUES ($1, $2, $3, $4, $5::numeric, $6, $7)
-  RETURNING id, name, type::text, renewal_day, active_month, budget_amount::text, invite_code, created_by, created_at, updated_at
+  INSERT INTO workspaces (name, type, renewal_day, active_month, budget_amount, invite_code, created_by, alert_label)
+  VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8)
+  RETURNING id, name, type::text, renewal_day, active_month, budget_amount::text, invite_code, created_by, created_at, updated_at, alert_label
 ), member AS (
   INSERT INTO workspace_members (workspace_id, user_id)
   SELECT id, $7 FROM created
 )
-SELECT id, name, type, renewal_day, active_month, budget_amount, invite_code, created_by, created_at, updated_at
+SELECT id, name, type, renewal_day, active_month, budget_amount, invite_code, created_by, created_at, updated_at, alert_label
 FROM created
-`, name, string(typ), renewalDay, activeMonth, budget, code, createdBy).Scan(
-			&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt,
+`, name, string(typ), renewalDay, activeMonth, budget, code, createdBy, alertLabel).Scan(
+			&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt, &ws.AlertLabel,
 		)
 		if err == nil {
 			ws.SpentAmount = "0.00"
@@ -62,7 +62,7 @@ FROM created
 
 func (r *WorkspaceRepository) ListForUser(ctx context.Context, userID uuid.UUID, view string, now time.Time) ([]domain.Workspace, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT w.id, w.name, w.type::text, w.renewal_day, w.active_month, w.budget_amount::text, w.invite_code, w.created_by, w.created_at, w.updated_at,
+SELECT w.id, w.name, w.type::text, w.renewal_day, w.active_month, w.budget_amount::text, w.invite_code, w.created_by, w.created_at, w.updated_at, w.alert_label,
        COALESCE(s.spent_amount::text, '0.00') AS spent_amount
 FROM workspaces w
 JOIN workspace_members m ON m.workspace_id = w.id
@@ -80,7 +80,7 @@ ORDER BY w.created_at DESC
 	out := make([]domain.Workspace, 0)
 	for rows.Next() {
 		var ws domain.Workspace
-		if err := rows.Scan(&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt, &ws.SpentAmount); err != nil {
+		if err := rows.Scan(&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt, &ws.AlertLabel, &ws.SpentAmount); err != nil {
 			return nil, err
 		}
 		ws.BillingCycle = cycle
@@ -96,7 +96,7 @@ func (r *WorkspaceRepository) GetByID(ctx context.Context, id uuid.UUID, now tim
 	cycle := domain.CurrentBillingCycle(now)
 	var ws domain.Workspace
 	err := r.pool.QueryRow(ctx, `
-SELECT w.id, w.name, w.type::text, w.renewal_day, w.active_month, w.budget_amount::text, w.invite_code, w.created_by, w.created_at, w.updated_at,
+SELECT w.id, w.name, w.type::text, w.renewal_day, w.active_month, w.budget_amount::text, w.invite_code, w.created_by, w.created_at, w.updated_at, w.alert_label,
        COALESCE(s.spent_amount::text, '0.00'),
        COALESCE((SELECT COUNT(*) FROM orders o WHERE o.workspace_id = w.id AND o.billing_cycle = $2 AND o.status = 'pending'), 0),
        COALESCE((SELECT COUNT(*) FROM orders o WHERE o.workspace_id = w.id AND o.billing_cycle = $2 AND o.status = 'purchased'), 0)
@@ -104,7 +104,7 @@ FROM workspaces w
 LEFT JOIN workspace_cycle_spend s ON s.workspace_id = w.id AND s.billing_cycle = $2
 WHERE w.id = $1
 `, id, cycle).Scan(
-		&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt,
+		&ws.ID, &ws.Name, &ws.Type, &ws.RenewalDay, &ws.ActiveMonth, &ws.BudgetAmount, &ws.InviteCode, &ws.CreatedBy, &ws.CreatedAt, &ws.UpdatedAt, &ws.AlertLabel,
 		&ws.SpentAmount, &ws.PendingCount, &ws.PurchasedCount,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +114,7 @@ WHERE w.id = $1
 	return ws, err
 }
 
-func (r *WorkspaceRepository) Update(ctx context.Context, id uuid.UUID, name *string, budget *string, renewalDay *int16, now time.Time) (domain.Workspace, error) {
+func (r *WorkspaceRepository) Update(ctx context.Context, id uuid.UUID, name *string, budget *string, renewalDay *int16, alertLabel *string, setAlertLabel bool, now time.Time) (domain.Workspace, error) {
 	ws, err := r.GetByID(ctx, id, now)
 	if err != nil {
 		return domain.Workspace{}, err
@@ -131,11 +131,14 @@ func (r *WorkspaceRepository) Update(ctx context.Context, id uuid.UUID, name *st
 		}
 		ws.RenewalDay = renewalDay
 	}
+	if setAlertLabel {
+		ws.AlertLabel = alertLabel
+	}
 	_, err = r.pool.Exec(ctx, `
 UPDATE workspaces
-SET name = $2, budget_amount = $3::numeric, renewal_day = $4, updated_at = now()
+SET name = $2, budget_amount = $3::numeric, renewal_day = $4, alert_label = $5, updated_at = now()
 WHERE id = $1
-`, id, ws.Name, ws.BudgetAmount, ws.RenewalDay)
+`, id, ws.Name, ws.BudgetAmount, ws.RenewalDay, ws.AlertLabel)
 	if err != nil {
 		return domain.Workspace{}, err
 	}

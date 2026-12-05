@@ -37,7 +37,7 @@ func TestRenewalIdempotentAndShortMonth(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := int16(31)
-	ws, err := wsRepo.Create(ctx, "Monthly", domain.WorkspaceRecurring, &day, nil, "100.00", user.ID)
+	ws, err := wsRepo.Create(ctx, "Monthly", domain.WorkspaceRecurring, &day, nil, "100.00", nil, user.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
