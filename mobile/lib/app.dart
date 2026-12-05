@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/invites/invite_link_listener.dart';
+import 'core/invites/pending_invite.dart';
 import 'core/l10n/app_locales.dart';
 import 'core/l10n/locale_rebuilder.dart';
 import 'core/router/app_router.dart';
@@ -18,12 +20,25 @@ class App extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<App> {
+  InviteLinkListener? _inviteLinks;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(authControllerProvider.notifier).bootstrap();
+      _inviteLinks = InviteLinkListener(
+        pending: ref.read(pendingInviteProvider.notifier),
+        router: ref.read(routerProvider),
+      );
+      _inviteLinks!.start();
     });
+  }
+
+  @override
+  void dispose() {
+    _inviteLinks?.dispose();
+    super.dispose();
   }
 
   @override

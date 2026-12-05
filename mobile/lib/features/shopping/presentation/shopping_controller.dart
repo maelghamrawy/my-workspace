@@ -200,6 +200,15 @@ class ShoppingController extends Notifier<ShoppingState> {
 
   Future<Workspace> joinWorkspace(String inviteCode) async {
     final joined = await _repo.joinWorkspace(inviteCode);
+    return _afterJoin(joined);
+  }
+
+  Future<Workspace> joinWorkspaceByToken(String inviteToken) async {
+    final joined = await _repo.joinWorkspaceByToken(inviteToken);
+    return _afterJoin(joined);
+  }
+
+  Future<Workspace> _afterJoin(Workspace joined) async {
     final rest = [for (final item in state.home) if (item.id != joined.id) item];
     final home = joined.isVisibleOnHome() ? [joined, ...rest] : rest;
     state = state.copyWith(home: home, homeLoaded: true);

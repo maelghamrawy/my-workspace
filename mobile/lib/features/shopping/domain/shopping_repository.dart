@@ -11,6 +11,12 @@ abstract class ShoppingRepository {
 
   Future<Workspace> joinWorkspace(String inviteCode);
 
+  /// Joins via the unguessable invite deep-link token.
+  ///
+  /// Go-API fallback implementations should throw an exception with code
+  /// `invite_link_unsupported` so the UI can degrade to the typed-code flow.
+  Future<Workspace> joinWorkspaceByToken(String inviteToken);
+
   Future<Workspace> getWorkspace(String id);
 
   /// Updates workspace fields. [alertLabel] is applied only when

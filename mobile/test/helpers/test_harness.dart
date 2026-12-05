@@ -275,4 +275,10 @@ Future<void> pumpScreen(
     ),
   );
   await settle(tester);
+  // Mirror App's post-frame bootstrap so screens see resolved auth.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(MaterialApp)),
+  );
+  await container.read(authControllerProvider.notifier).bootstrap();
+  await settle(tester);
 }

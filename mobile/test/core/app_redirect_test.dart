@@ -29,11 +29,13 @@ void main() {
     expect(_redirect(AppRoutes.workspaces, seen: true), AppRoutes.login);
   });
 
-  test('unauthenticated users may open onboarding, login and register', () {
+  test('unauthenticated users may open onboarding, login, register and join',
+      () {
     for (final route in [
       AppRoutes.onboarding,
       AppRoutes.login,
       AppRoutes.register,
+      AppRoutes.join,
     ]) {
       expect(_redirect(route, seen: true), isNull);
     }

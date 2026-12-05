@@ -75,7 +75,11 @@
   "workspace": {
     "details": "Workspace details",
     "invite": "Invite",
+    "inviteTitle": "Invite someone",
+    "inviteBody": "Share a link so others can join {name}.",
     "inviteCode": "Invite code",
+    "shareWhatsApp": "Share on WhatsApp",
+    "shareOther": "Share via…",
     "copy": "Copy code",
     "copied": "Invite code copied",
     "current": "Current",
@@ -120,9 +124,19 @@
     "invalid": "Check the name, budget, and renewal day."
   },
   "joinWorkspace": {
-    "title": "Join with an invite code",
+    "title": "Join a workspace",
     "code": "Invite code",
+    "codeBody": "Enter the invite code you were given.",
+    "linkBody": "You opened an invite link. Join to enter this workspace.",
+    "ready": "Invite ready — tap join to continue.",
+    "signInFirst": "Sign in or create an account to join this workspace.",
+    "useCodeInstead": "Enter an invite code instead",
+    "linkUnsupported": "Invite links need the Supabase backend. Enter the invite code instead.",
     "submit": "Join workspace"
+  },
+  "inviteOnboarding": {
+    "title": "Invite someone",
+    "body": "Your workspace is ready. Share an invite so your household can join."
   },
   "orderForm": {
     "title": "Add an order",

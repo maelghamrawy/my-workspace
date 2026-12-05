@@ -8,6 +8,7 @@ import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/auth/presentation/providers/auth_state.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/invites/join_invite_screen.dart';
 import '../../features/onboarding/presentation/onboarding_provider.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
@@ -15,6 +16,7 @@ import '../../features/pending_orders/presentation/pending_orders_screen.dart';
 import '../../features/workspace_detail/presentation/workspace_detail_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../invites/pending_invite.dart';
 import 'app_redirect.dart';
 import 'app_routes.dart';
 import 'main_shell.dart';
@@ -28,6 +30,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref.listen<AuthState>(authControllerProvider, (_, _) => refresh.refresh());
   ref.listen<bool>(onboardingSeenProvider, (_, _) => refresh.refresh());
+  ref.listen(pendingInviteProvider, (_, _) => refresh.refresh());
   ref.onDispose(refresh.dispose);
 
   final router = GoRouter(
@@ -36,11 +39,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       return resolveRedirect(
-        location: state.matchedLocation,
+        location: state.uri.path,
         isAuthenticated: auth.isAuthenticated,
         isResolved: auth.status != AuthStatus.unknown,
         needsDisplayName: auth.needsDisplayName,
         onboardingSeen: ref.read(onboardingSeenProvider),
+        hasPendingInvite: ref.read(pendingInviteProvider) != null,
       );
     },
     routes: [
@@ -63,6 +67,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.nameSetup,
         builder: (_, _) => const NameSetupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.join,
+        builder: (_, state) => JoinInviteScreen(
+          initialToken: state.uri.queryParameters['token'],
+          initialCode: state.uri.queryParameters['code'],
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(navigationShell: shell),

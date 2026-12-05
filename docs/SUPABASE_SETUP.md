@@ -12,6 +12,7 @@ Migrations live in `supabase/migrations/`:
 2. `0002_rpc_and_cron.sql` — RPC functions (`create_workspace_with_member`, `join_workspace_by_code`, `purchase_order`, `get_reports_summary`, `get_consumption_report`, monthly budget renewal) and `pg_cron` schedule.
 3. `0003_rls_hardening_and_grants.sql` — FORCE RLS, explicit `authenticated` / `service_role` grants, and RPC lockdown (Issue #22 audit).
 4. `0004_workspace_alert_label.sql` — Optional per-workspace `alert_label` for the custom notify button / FCM body.
+5. `0005_invite_token.sql` — Unguessable `invite_token` + `join_workspace_by_token` for deep-link invites (typed `invite_code` unchanged).
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -33,11 +34,17 @@ supabase db push
 createdb myworkspace_supabase_test
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
 # …see scripts notes in PR / README for the minimal auth.users stub used by tests
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
+# …apply 0002–0005 in order…
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
 ```
+
+Invite deep links / WhatsApp share / owner hosting steps: [`docs/INVITE_LINKS.md`](INVITE_LINKS.md).
 
 ---
 

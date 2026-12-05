@@ -1,5 +1,4 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/primary_button.dart';
+import '../../invites/invite_share_sheet.dart';
 import '../../shopping/domain/billing_cycle.dart';
 import '../../shopping/domain/decimals.dart';
 import '../../shopping/domain/shop_order.dart';
@@ -87,45 +86,8 @@ class _WorkspaceDetailScreenState extends ConsumerState<WorkspaceDetailScreen> {
     );
   }
 
-  Future<void> _shareInvite(BuildContext context, Workspace workspace) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'workspace.inviteCode'.tr(),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            SelectableText(
-              workspace.inviteCode,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            PrimaryButton(
-              label: 'workspace.copy'.tr(),
-              icon: Icons.copy,
-              onPressed: () async {
-                await Clipboard.setData(
-                  ClipboardData(text: workspace.inviteCode),
-                );
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('workspace.copied'.tr())),
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _shareInvite(BuildContext context, Workspace workspace) {
+    return showInviteShareSheet(context, workspace: workspace);
   }
 
   Future<void> _notify(Workspace workspace) async {

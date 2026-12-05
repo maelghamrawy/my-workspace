@@ -22,7 +22,7 @@ Collaborative household shopping, monthly budget, and product consumption tracke
 
 ### 1. Supabase project
 
-Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0003`, enable `pg_cron`, deploy Edge Functions, configure Firebase FCM.
+Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0005`, enable `pg_cron`, deploy Edge Functions, configure Firebase FCM. Invite link hosting: [`docs/INVITE_LINKS.md`](docs/INVITE_LINKS.md).
 
 ### 2. Flutter
 
@@ -51,6 +51,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
 ```
 
 ### 4. iOS App Store builds (no local Mac)
