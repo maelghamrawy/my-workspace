@@ -22,7 +22,7 @@ Collaborative household shopping, monthly budget, and product consumption tracke
 
 ### 1. Supabase project
 
-Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0008`, enable `pg_cron` / `pg_net`, deploy Edge Functions (`--no-verify-jwt` on workers), configure Firebase FCM and the notification worker secret via `private.set_notification_worker_config`. Invite link hosting: [`docs/INVITE_LINKS.md`](docs/INVITE_LINKS.md). Engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](docs/ENGAGEMENT_NOTIFICATIONS.md).
+Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): apply migrations `0001`–`0007`, enable `pg_cron` / `pg_net` / Vault, deploy Edge Functions (`--no-verify-jwt` on workers), configure Firebase FCM and Vault secrets via `vault.create_secret`. Invite link hosting: [`docs/INVITE_LINKS.md`](docs/INVITE_LINKS.md). Engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](docs/ENGAGEMENT_NOTIFICATIONS.md).
 
 ### 2. Flutter
 

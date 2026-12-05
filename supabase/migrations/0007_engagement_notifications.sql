@@ -485,31 +485,174 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 8. Edge Function invoke via pg_net (owner sets GUCs — see docs)
+-- 8. Edge Function invoke via pg_net
+-- Secrets live in Supabase Vault (vault.secrets / vault.decrypted_secrets),
+-- NOT in GUCs readable by authenticated. Owner setup:
+--   SELECT vault.create_secret(
+--     'https://<PROJECT_REF>.supabase.co/functions/v1',
+--     'edge_functions_base_url',
+--     'Bayt engagement Edge Functions base URL'
+--   );
+--   SELECT vault.create_secret(
+--     '<NOTIFICATION_WORKER_SECRET>',
+--     'notification_worker_secret',
+--     'Bayt engagement worker Bearer secret'
+--   );
 -- ---------------------------------------------------------------------------
+
+-- Prefer real supabase_vault when available; otherwise a local-compatible stub
+-- so SQL tests on vanilla Postgres still exercise the DEFINER path.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_available_extensions WHERE name = 'supabase_vault'
+    ) THEN
+        CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;
+    ELSE
+        CREATE SCHEMA IF NOT EXISTS vault;
+
+        CREATE TABLE IF NOT EXISTS vault.secrets (
+            id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            name        TEXT UNIQUE,
+            description TEXT,
+            secret      TEXT NOT NULL,
+            key_id      UUID,
+            nonce       BYTEA,
+            created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+
+        CREATE OR REPLACE VIEW vault.decrypted_secrets AS
+        SELECT
+            id,
+            name,
+            description,
+            secret,
+            secret AS decrypted_secret,
+            key_id,
+            nonce,
+            created_at,
+            updated_at
+        FROM vault.secrets;
+
+        CREATE OR REPLACE FUNCTION vault.create_secret(
+            new_secret      TEXT,
+            new_name        TEXT DEFAULT NULL,
+            new_description TEXT DEFAULT NULL,
+            new_key_id      UUID DEFAULT NULL
+        )
+        RETURNS UUID
+        LANGUAGE plpgsql
+        SECURITY DEFINER
+        SET search_path = vault
+        AS $fn$
+        DECLARE
+            v_id UUID;
+        BEGIN
+            IF new_secret IS NULL OR trim(new_secret) = '' THEN
+                RAISE EXCEPTION 'INVALID_SECRET' USING ERRCODE = '22023';
+            END IF;
+            IF new_name IS NULL OR trim(new_name) = '' THEN
+                RAISE EXCEPTION 'INVALID_SECRET_NAME' USING ERRCODE = '22023';
+            END IF;
+
+            INSERT INTO vault.secrets (name, description, secret, key_id)
+            VALUES (trim(new_name), new_description, new_secret, new_key_id)
+            ON CONFLICT (name) DO UPDATE
+            SET secret = EXCLUDED.secret,
+                description = COALESCE(EXCLUDED.description, vault.secrets.description),
+                updated_at = now()
+            RETURNING id INTO v_id;
+
+            RETURN v_id;
+        END;
+        $fn$;
+    END IF;
+
+    -- Clients must never read vault secrets directly.
+    REVOKE ALL ON SCHEMA vault FROM PUBLIC;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE 'REVOKE ALL ON SCHEMA vault FROM authenticated';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON SCHEMA vault FROM anon';
+    END IF;
+
+    -- Harden stub tables/views when present (hosted supabase_vault already restricts).
+    IF to_regclass('vault.secrets') IS NOT NULL THEN
+        EXECUTE 'REVOKE ALL ON TABLE vault.secrets FROM PUBLIC';
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+            EXECUTE 'REVOKE ALL ON TABLE vault.secrets FROM authenticated';
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+            EXECUTE 'REVOKE ALL ON TABLE vault.secrets FROM anon';
+        END IF;
+    END IF;
+    IF to_regclass('vault.decrypted_secrets') IS NOT NULL THEN
+        BEGIN
+            EXECUTE 'REVOKE ALL ON vault.decrypted_secrets FROM PUBLIC';
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                EXECUTE 'REVOKE ALL ON vault.decrypted_secrets FROM authenticated';
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                EXECUTE 'REVOKE ALL ON vault.decrypted_secrets FROM anon';
+            END IF;
+        EXCEPTION
+            WHEN undefined_table THEN NULL;
+            WHEN insufficient_privilege THEN NULL;
+        END;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public._vault_secret(p_name TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = vault, public
+AS $$
+DECLARE
+    v_value TEXT;
+BEGIN
+    IF p_name IS NULL OR trim(p_name) = '' THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT NULLIF(trim(d.decrypted_secret), '')
+    INTO v_value
+    FROM vault.decrypted_secrets d
+    WHERE d.name = trim(p_name)
+    LIMIT 1;
+
+    RETURN v_value;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.invoke_notification_worker(p_function_name TEXT)
 RETURNS BIGINT
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, vault
 AS $$
 DECLARE
     v_base   TEXT;
     v_secret TEXT;
+    v_name   TEXT;
     v_url    TEXT;
     v_req_id BIGINT;
 BEGIN
-    IF p_function_name IS NULL OR trim(p_function_name) = '' THEN
+    v_name := trim(COALESCE(p_function_name, ''));
+    IF v_name NOT IN ('process-notification-outbox', 'send-weekly-summary') THEN
         RAISE EXCEPTION 'INVALID_FUNCTION_NAME' USING ERRCODE = '22023';
     END IF;
 
-    v_base := NULLIF(current_setting('app.settings.edge_functions_base_url', true), '');
-    v_secret := NULLIF(current_setting('app.settings.notification_worker_secret', true), '');
+    v_base := public._vault_secret('edge_functions_base_url');
+    v_secret := public._vault_secret('notification_worker_secret');
 
     IF v_base IS NULL OR v_secret IS NULL THEN
         RAISE NOTICE
-            'invoke_notification_worker skipped: set app.settings.edge_functions_base_url and app.settings.notification_worker_secret';
+            'invoke_notification_worker skipped: create vault secrets edge_functions_base_url and notification_worker_secret';
         RETURN NULL;
     END IF;
 
@@ -518,7 +661,7 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    v_url := rtrim(v_base, '/') || '/' || trim(both '/' FROM p_function_name);
+    v_url := rtrim(v_base, '/') || '/' || v_name;
 
     SELECT net.http_post(
         url := v_url,
@@ -598,6 +741,7 @@ EXECUTE FUNCTION public.trg_notification_outbox_dispatch();
 
 REVOKE ALL ON FUNCTION public._workspace_billing_cycle(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public._workspace_spent_in_cycle(UUID, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._vault_secret(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.enqueue_notification(TEXT, TEXT, JSONB) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.evaluate_budget_alerts(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.enqueue_weekly_summaries() FROM PUBLIC;
@@ -615,6 +759,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
         EXECUTE 'REVOKE ALL ON FUNCTION public._workspace_billing_cycle(UUID) FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public._workspace_spent_in_cycle(UUID, TEXT) FROM authenticated';
+        EXECUTE 'REVOKE ALL ON FUNCTION public._vault_secret(TEXT) FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public.enqueue_notification(TEXT, TEXT, JSONB) FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public.evaluate_budget_alerts(UUID) FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public.enqueue_weekly_summaries() FROM authenticated';
@@ -623,6 +768,12 @@ BEGIN
         EXECUTE 'REVOKE ALL ON FUNCTION public.invoke_notification_worker(TEXT) FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public.dispatch_pending_notifications() FROM authenticated';
         EXECUTE 'REVOKE ALL ON FUNCTION public.run_weekly_summary_job() FROM authenticated';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON FUNCTION public._vault_secret(TEXT) FROM anon';
+        EXECUTE 'REVOKE ALL ON FUNCTION public.invoke_notification_worker(TEXT) FROM anon';
+        EXECUTE 'REVOKE ALL ON FUNCTION public.dispatch_pending_notifications() FROM anon';
+        EXECUTE 'REVOKE ALL ON FUNCTION public.run_weekly_summary_job() FROM anon';
     END IF;
 
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN

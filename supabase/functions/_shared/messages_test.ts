@@ -3,7 +3,9 @@ import {
   assertStringIncludes,
 } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
+  arabicPendingOrdersPhrase,
   budgetAlertCopy,
+  englishPendingOrdersPhrase,
   formatAmount,
   newOrderCopy,
   normalizeLocale,
@@ -58,36 +60,42 @@ Deno.test('newOrderCopy excludes empty author gracefully', () => {
   assertStringIncludes(ar.body, 'لبن');
 });
 
-Deno.test('weeklySummaryCopy pluralizes pending orders in English', () => {
-  const one = weeklySummaryCopy({
+Deno.test('arabicPendingOrdersPhrase covers 0/1/2/3-10/11+', () => {
+  assertEquals(arabicPendingOrdersPhrase(0), 'لا طلبات معلّقة');
+  assertEquals(arabicPendingOrdersPhrase(1), 'طلب معلّق واحد');
+  assertEquals(arabicPendingOrdersPhrase(2), 'طلبان معلّقان');
+  assertEquals(arabicPendingOrdersPhrase(3), '3 طلبات معلّقة');
+  assertEquals(arabicPendingOrdersPhrase(10), '10 طلبات معلّقة');
+  assertEquals(arabicPendingOrdersPhrase(11), '11 طلبًا معلّقًا');
+  assertEquals(arabicPendingOrdersPhrase(25), '25 طلبًا معلّقًا');
+});
+
+Deno.test('weeklySummaryCopy uses plural rules in en and ar', () => {
+  assertEquals(englishPendingOrdersPhrase(1), '1 pending order');
+  assertEquals(englishPendingOrdersPhrase(0), '0 pending orders');
+
+  const en = weeklySummaryCopy({
     locale: 'en-US',
     totalSpent: 12.5,
     pendingOrders: 1,
   });
-  assertStringIncludes(one.body, '1 pending order');
-  assertEquals(one.body.includes('orders'), false);
+  assertStringIncludes(en.body, '1 pending order');
+  assertEquals(en.body.includes('orders'), false);
 
-  const many = weeklySummaryCopy({
-    locale: 'en-US',
-    totalSpent: '99.00',
-    pendingOrders: 3,
-  });
-  assertStringIncludes(many.body, '3 pending orders');
-
-  const arMany = weeklySummaryCopy({
+  const arDual = weeklySummaryCopy({
     locale: 'ar-EG',
     totalSpent: 10,
     pendingOrders: 2,
   });
-  assertEquals(arMany.title, 'ملخص أسبوعي');
-  assertStringIncludes(arMany.body, 'طلبات معلّقة');
+  assertEquals(arDual.title, 'ملخص أسبوعي');
+  assertStringIncludes(arDual.body, 'طلبان معلّقان');
 
-  const arOne = weeklySummaryCopy({
+  const arMany = weeklySummaryCopy({
     locale: 'ar-EG',
     totalSpent: 10,
-    pendingOrders: 1,
+    pendingOrders: 11,
   });
-  assertStringIncludes(arOne.body, 'طلب معلّق');
+  assertStringIncludes(arMany.body, '11 طلبًا معلّقًا');
 });
 
 Deno.test('formatAmount is finite-safe', () => {

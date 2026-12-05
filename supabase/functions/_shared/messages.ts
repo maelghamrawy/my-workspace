@@ -87,6 +87,25 @@ export function newOrderCopy(input: {
   };
 }
 
+/**
+ * Arabic plural categories for pending-order counts:
+ * 0, 1, 2 (dual), 3–10 (paucal), 11+ (plural/other).
+ */
+export function arabicPendingOrdersPhrase(count: number): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0) return 'لا طلبات معلّقة';
+  if (n === 1) return 'طلب معلّق واحد';
+  if (n === 2) return 'طلبان معلّقان';
+  if (n >= 3 && n <= 10) return `${n} طلبات معلّقة`;
+  return `${n} طلبًا معلّقًا`;
+}
+
+export function englishPendingOrdersPhrase(count: number): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 1) return '1 pending order';
+  return `${n} pending orders`;
+}
+
 export function weeklySummaryCopy(input: {
   locale: string | null | undefined;
   totalSpent: number | string;
@@ -97,17 +116,15 @@ export function weeklySummaryCopy(input: {
   const pending = Math.max(0, Math.floor(Number(input.pendingOrders) || 0));
 
   if (lang === 'ar') {
-    const pendingLabel = pending === 1 ? 'طلب معلّق' : 'طلبات معلّقة';
     return {
       title: 'ملخص أسبوعي',
-      body: `صرف الفترة الحالية ${spent}، وفيه ${pending} ${pendingLabel} عبر مساحاتك.`,
+      body:
+        `صرف الفترة الحالية ${spent}، وفيه ${arabicPendingOrdersPhrase(pending)} عبر مساحاتك.`,
     };
   }
   return {
     title: 'Weekly summary',
     body:
-      `Current-period spend is ${spent}, with ${pending} pending order${
-        pending === 1 ? '' : 's'
-      } across your workspaces.`,
+      `Current-period spend is ${spent}, with ${englishPendingOrdersPhrase(pending)} across your workspaces.`,
   };
 }

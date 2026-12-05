@@ -19,7 +19,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    requireWorkerSecret(req);
+    await requireWorkerSecret(req);
     const admin = createAdminClient();
 
     const { data, error } = await admin.rpc('run_weekly_summary_job');

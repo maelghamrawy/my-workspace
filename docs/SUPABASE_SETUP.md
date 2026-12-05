@@ -14,8 +14,7 @@ Migrations live in `supabase/migrations/`:
 4. `0004_workspace_alert_label.sql` — Optional per-workspace `alert_label` for the custom notify button / FCM body.
 5. `0005_invite_token.sql` — Unguessable `invite_token` + `join_workspace_by_token` for deep-link invites (typed `invite_code` unchanged).
 6. `0006_rotate_invite_token.sql` — Member-only `rotate_invite_token` to invalidate prior deep links.
-7. `0007_engagement_notifications.sql` — Budget / weekly / new-order outbox, preferences RLS, pg_cron + pg_net dispatch (Issue #33). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
-8. `0008_notification_worker_config.sql` — Private worker URL/secret config (not a readable GUC) + function-name allowlist.
+7. `0007_engagement_notifications.sql` — Budget / weekly / new-order outbox, preferences RLS, Vault-backed pg_cron/pg_net dispatch (Issue #33). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -28,7 +27,7 @@ supabase db push
 
 1. Open your project in the [Supabase Dashboard](https://supabase.com/dashboard).
 2. Navigate to **SQL Editor**.
-3. Run each migration file in order (`0001` → `0008`).
+3. Run each migration file in order (`0001` → `0007`).
 
 ### Local SQL tests (Postgres 16)
 
@@ -37,7 +36,7 @@ supabase db push
 createdb myworkspace_supabase_test
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_schema_and_rls.sql
-# …apply 0002–0008 in order…
+# …apply 0002–0007 in order…
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
@@ -60,7 +59,7 @@ Monthly recurring budget renewal and engagement notification dispatch rely on:
 2. Enable `pg_cron` and `pg_net`.
 3. Re-run the cron schedule statements from `0002_rpc_and_cron.sql` / `0007_engagement_notifications.sql` if migrations were applied before the extensions were enabled.
 
-Owner GUC + secret steps for engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
+Owner Vault + secret steps for engagement pushes: [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md).
 
 ---
 
@@ -99,7 +98,7 @@ supabase functions deploy send-weekly-summary --no-verify-jwt
 supabase functions deploy delete-account
 ```
 
-Worker auth uses `NOTIFICATION_WORKER_SECRET` (not a user JWT). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md) for `private.set_notification_worker_config`.
+Worker auth uses `NOTIFICATION_WORKER_SECRET` (not a user JWT). See [`docs/ENGAGEMENT_NOTIFICATIONS.md`](ENGAGEMENT_NOTIFICATIONS.md) for `vault.create_secret(...)` setup.
 
 ---
 
