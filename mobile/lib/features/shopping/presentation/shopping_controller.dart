@@ -208,6 +208,12 @@ class ShoppingController extends Notifier<ShoppingState> {
     return _afterJoin(joined);
   }
 
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    final updated = await _repo.rotateInviteToken(workspaceId);
+    _putWorkspace(updated);
+    return updated;
+  }
+
   Future<Workspace> _afterJoin(Workspace joined) async {
     final rest = [for (final item in state.home) if (item.id != joined.id) item];
     final home = joined.isVisibleOnHome() ? [joined, ...rest] : rest;

@@ -76,6 +76,17 @@ class FakeShoppingRepository implements ShoppingRepository {
   }
 
   @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    final current = await getWorkspace(workspaceId);
+    final rotated = current.copyWith(inviteToken: 'b' * 64);
+    home = [
+      for (final item in home)
+        if (item.id == workspaceId) rotated else item,
+    ];
+    return rotated;
+  }
+
+  @override
   Future<Workspace> getWorkspace(String id) async {
     return home.firstWhere((workspace) => workspace.id == id);
   }

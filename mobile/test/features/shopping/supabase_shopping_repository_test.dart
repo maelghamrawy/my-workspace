@@ -153,6 +153,41 @@ void main() {
       ).called(1);
     });
 
+    test('rotateInviteToken calls rotate_invite_token', () async {
+      const next =
+          'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+      when(
+        () => client.rpc<dynamic>(
+          'rotate_invite_token',
+          params: any(named: 'params'),
+        ),
+      ).thenAnswer(
+        (_) => FakePostgrestFilterBuilder<dynamic>({
+          'id': 'ws-1',
+          'name': 'Groceries',
+          'type': 'recurring',
+          'budget_amount': '100.00',
+          'spent_amount': '0.00',
+          'remaining_budget': '100.00',
+          'renewal_day': 1,
+          'invite_code': 'HOME7K2A',
+          'invite_token': next,
+          'billing_cycle': '2026-12',
+          'pending_count': 0,
+          'purchased_count': 0,
+        }),
+      );
+
+      final rotated = await repo.rotateInviteToken('ws-1');
+      expect(rotated.inviteToken, next);
+      verify(
+        () => client.rpc<dynamic>(
+          'rotate_invite_token',
+          params: {'p_workspace_id': 'ws-1'},
+        ),
+      ).called(1);
+    });
+
     test('purchase calls purchase_order and maps price from unit_price',
         () async {
       when(

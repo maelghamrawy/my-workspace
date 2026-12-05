@@ -177,12 +177,15 @@ class _JoinInviteScreenState extends ConsumerState<JoinInviteScreen> {
               .joinWorkspaceByToken(token);
         } on AppException catch (error) {
           if (error.code == 'invite_link_unsupported') {
-            // Go fallback: keep the user on the typed-code path.
-            setState(() {
-              _token = null;
-              _error = 'joinWorkspace.linkUnsupported'.tr();
-              _saving = false;
-            });
+            // Go fallback: drop pending token; typed code still works.
+            await ref.read(pendingInviteProvider.notifier).clear();
+            if (mounted) {
+              setState(() {
+                _token = null;
+                _error = 'joinWorkspace.linkUnsupported'.tr();
+                _saving = false;
+              });
+            }
             return;
           }
           rethrow;
@@ -195,6 +198,8 @@ class _JoinInviteScreenState extends ConsumerState<JoinInviteScreen> {
       await ref.read(pendingInviteProvider.notifier).clear();
       if (mounted) context.go(AppRoutes.workspaces);
     } on AppException catch (error) {
+      // Definitive join failure — do not keep retrying a bad pending invite.
+      await ref.read(pendingInviteProvider.notifier).clear();
       if (mounted) {
         setState(() {
           _saving = false;

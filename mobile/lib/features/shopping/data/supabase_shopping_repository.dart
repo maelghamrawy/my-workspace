@@ -118,6 +118,26 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   }
 
   @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    return _guard(() async {
+      final response = await _client.rpc<dynamic>(
+        'rotate_invite_token',
+        params: {'p_workspace_id': workspaceId},
+      );
+
+      if (response is! Map) {
+        throw const AppException(
+          type: AppExceptionType.server,
+          code: 'invalid_rpc_response',
+          message: 'RPC did not return expected workspace JSON.',
+        );
+      }
+
+      return Workspace.fromJson(Map<String, dynamic>.from(response));
+    });
+  }
+
+  @override
   Future<Workspace> getWorkspace(String id) async {
     return _guard(() async {
       final row = await _client

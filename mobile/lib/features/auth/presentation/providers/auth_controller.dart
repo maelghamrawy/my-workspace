@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/invites/pending_invite.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/network/network_providers.dart';
 import '../../../../core/notifications/push_notification_service.dart';
@@ -111,6 +112,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> signOut() async {
     await _repo.signOut();
+    await ref.read(pendingInviteProvider.notifier).clear();
     state = const AuthState.unauthenticated();
   }
 
@@ -118,6 +120,7 @@ class AuthController extends Notifier<AuthState> {
   /// Throws [AppException] on failure.
   Future<void> deleteAccount() async {
     await _repo.deleteAccount();
+    await ref.read(pendingInviteProvider.notifier).clear();
     state = const AuthState.unauthenticated();
   }
 }

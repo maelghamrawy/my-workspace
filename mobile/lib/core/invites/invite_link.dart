@@ -82,62 +82,67 @@ abstract final class InviteLinks {
 
   /// Parses custom-scheme or HTTPS invite URIs into a credential.
   ///
-  /// Supported shapes:
-  /// - `bayt://join/<token>`
-  /// - `bayt://join?token=<token>` / `bayt://join?code=<code>`
-  /// - `https://<host>/join/<token>`
-  /// - `https://<host>/join?token=…` / `?code=…`
-  static InviteCredential? parse(Uri uri) {
+  /// Accepted:
+  /// - `bayt://join/<64-hex-token>` / `bayt://join?token=` / `?code=`
+  /// - `https://<APP_LINK_HOST>/join/<token>` only when a real host is configured
+  ///
+  /// Rejected: `http`, foreign hosts, subdomain tricks, userinfo, malformed
+  /// tokens, and all HTTPS when [APP_LINK_HOST] is unset/placeholder.
+  ///
+  /// [appLinkHost] / [httpsEnabled] override config for unit tests.
+  static InviteCredential? parse(
+    Uri uri, {
+    String? appLinkHost,
+    bool? httpsEnabled,
+  }) {
     final scheme = uri.scheme.toLowerCase();
     final isCustom = scheme == InviteLinkConfig.scheme;
-    final isHttps = scheme == 'https' || scheme == 'http';
+    final isHttps = scheme == 'https';
     if (!isCustom && !isHttps) return null;
 
+    // userinfo is never allowed (https://evil@host/… phishing).
+    if (uri.userInfo.isNotEmpty) return null;
+
+    final configuredHost =
+        (appLinkHost ?? InviteLinkConfig.appLinkHost).toLowerCase();
+    final allowHttps = httpsEnabled ?? !InviteLinkConfig.isPlaceholderHost;
+
     if (isHttps) {
-      final host = uri.host.toLowerCase();
-      if (host != InviteLinkConfig.appLinkHost.toLowerCase()) {
-        // Still accept well-formed /join paths from any host in tests /
-        // alternate domains; production builds pin APP_LINK_HOST.
-        if (!_pathLooksLikeJoin(uri)) return null;
-      }
+      if (!allowHttps) return null;
+      if (configuredHost.isEmpty) return null;
+      // Exact host match only — no subdomain suffix tricks.
+      if (uri.host.toLowerCase() != configuredHost) return null;
+      if (!_pathLooksLikeJoin(uri)) return null;
+    } else if (isCustom) {
+      if (uri.host.toLowerCase() != InviteLinkConfig.joinPath) return null;
     }
 
     final tokenParam = uri.queryParameters['token']?.trim();
     final codeParam = uri.queryParameters['code']?.trim();
 
-    final segments = uri.pathSegments
-        .where((s) => s.isNotEmpty)
-        .map((s) => s.toLowerCase() == InviteLinkConfig.joinPath ? '' : s)
-        .where((s) => s.isNotEmpty)
-        .toList();
-
-    // bayt://join/<token> → host=join, path=/<token>
-    if (isCustom &&
-        uri.host.toLowerCase() == InviteLinkConfig.joinPath &&
-        uri.pathSegments.isNotEmpty) {
-      final candidate = uri.pathSegments.first.trim();
-      if (_looksLikeToken(candidate)) {
-        return InviteCredential.token(candidate.toLowerCase());
-      }
-      if (candidate.isNotEmpty) {
-        return InviteCredential.code(candidate);
-      }
+    // Explicit token= must be exactly 64 hex or the whole URI is rejected.
+    if (tokenParam != null && tokenParam.isNotEmpty) {
+      if (!_looksLikeToken(tokenParam)) return null;
+      return InviteCredential.token(tokenParam.toLowerCase());
     }
 
-    if (_pathLooksLikeJoin(uri) ||
-        (isCustom && uri.host.toLowerCase() == InviteLinkConfig.joinPath)) {
-      if (tokenParam != null && tokenParam.isNotEmpty) {
-        return InviteCredential.token(tokenParam.toLowerCase());
+    // Path token: bayt://join/<token> or https://host/join/<token>
+    final pathToken = _pathTokenCandidate(uri, isCustom: isCustom);
+    if (pathToken != null) {
+      if (_looksLikeToken(pathToken)) {
+        return InviteCredential.token(pathToken.toLowerCase());
       }
-      if (segments.isNotEmpty && _looksLikeToken(segments.first)) {
-        return InviteCredential.token(segments.first.toLowerCase());
+      // Non-token path segment is only accepted as a typed invite code when
+      // it looks like one; otherwise reject (malformed token).
+      if (_looksLikeInviteCode(pathToken)) {
+        return InviteCredential.code(pathToken);
       }
-      if (codeParam != null && codeParam.isNotEmpty) {
-        return InviteCredential.code(codeParam);
-      }
-      if (segments.isNotEmpty) {
-        return InviteCredential.code(segments.first);
-      }
+      return null;
+    }
+
+    if (codeParam != null && codeParam.isNotEmpty) {
+      if (!_looksLikeInviteCode(codeParam)) return null;
+      return InviteCredential.code(codeParam);
     }
 
     return null;
@@ -160,8 +165,6 @@ abstract final class InviteLinks {
   }
 
   static Uri _joinUri({String? token, String? code}) {
-    // Prefer HTTPS when a real host is configured; otherwise custom scheme
-    // so shared links still open the app without a domain.
     if (!InviteLinkConfig.isPlaceholderHost) {
       if (token != null) {
         return buildHttpsLink(inviteCode: '', inviteToken: token);
@@ -179,8 +182,29 @@ abstract final class InviteLinks {
     return uri.pathSegments.first.toLowerCase() == InviteLinkConfig.joinPath;
   }
 
+  static String? _pathTokenCandidate(Uri uri, {required bool isCustom}) {
+    if (isCustom) {
+      // bayt://join/<candidate>
+      if (uri.pathSegments.isEmpty) return null;
+      final candidate = uri.pathSegments.first.trim();
+      return candidate.isEmpty ? null : candidate;
+    }
+    // https://host/join/<candidate>
+    if (!_pathLooksLikeJoin(uri)) return null;
+    if (uri.pathSegments.length < 2) return null;
+    final candidate = uri.pathSegments[1].trim();
+    return candidate.isEmpty ? null : candidate;
+  }
+
   static bool _looksLikeToken(String value) {
     final v = value.trim().toLowerCase();
     return v.length == 64 && RegExp(r'^[0-9a-f]+$').hasMatch(v);
+  }
+
+  /// Typed invite codes: 6–32 chars from the generation alphabet (case-insensitive).
+  static bool _looksLikeInviteCode(String value) {
+    final v = value.trim();
+    if (v.length < 6 || v.length > 32) return false;
+    return RegExp(r'^[A-Za-z0-9]+$').hasMatch(v);
   }
 }

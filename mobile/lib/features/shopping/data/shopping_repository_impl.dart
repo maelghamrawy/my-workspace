@@ -55,6 +55,16 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
   }
 
   @override
+  Future<Workspace> rotateInviteToken(String workspaceId) async {
+    throw const AppException(
+      type: AppExceptionType.validation,
+      code: 'invite_link_unsupported',
+      message:
+          'Invite link reset requires Supabase. Share the invite code instead.',
+    );
+  }
+
+  @override
   Future<Workspace> getWorkspace(String id) async {
     return Workspace.fromJson(await _get('/workspaces/$id'));
   }

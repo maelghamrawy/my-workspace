@@ -1,13 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../storage/prefs_store.dart';
 import '../storage/storage_providers.dart';
 import 'invite_link.dart';
 
 /// Holds an invite captured from a deep link while the user is signed out.
+///
+/// Entries older than [PrefsStore.pendingInviteTtl] are ignored.
 class PendingInviteNotifier extends Notifier<InviteCredential?> {
   @override
   InviteCredential? build() {
     final prefs = ref.read(prefsStoreProvider);
+    // Fire-and-forget purge of expired rows; getters already hide them.
+    if (prefs.isPendingInviteExpired) {
+      Future<void>.microtask(prefs.clearExpiredPendingInvite);
+      return null;
+    }
     final token = prefs.pendingInviteToken;
     if (token != null && token.isNotEmpty) {
       return InviteCredential.token(token);

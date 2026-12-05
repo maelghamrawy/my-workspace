@@ -21,7 +21,7 @@ flutter run \
   --dart-define=APP_LINK_HOST=invite.yourdomain.com
 ```
 
-Default placeholder host: `invite.example.com` (matches Android intent-filter + iOS entitlements template). With the placeholder, the app **shares custom-scheme links** so invites still open without DNS.
+Default placeholder host: `invite.example.com` (matches Android intent-filter + iOS entitlements template). With the placeholder, the app **shares and accepts only custom-scheme links** (`bayt://`) — HTTPS invites are rejected until a real `APP_LINK_HOST` is set. When configured, the parser accepts **only** `https://<exact APP_LINK_HOST>/join/…` (no `http`, no other hosts, no userinfo, no subdomain tricks). Tokens in links must be exactly 64 hex characters.
 
 ## Current invite security (server)
 
@@ -29,7 +29,8 @@ Default placeholder host: `invite.example.com` (matches Android intent-filter + 
 - Link join: `join_workspace_by_token(p_invite_token)` — exact 64-hex token, SECURITY DEFINER, `authenticated` only.
 - Invalid / unknown tokens raise the same `INVALID_INVITE_TOKEN` (no enumeration).
 - Token joins only the workspace that owns that token.
-- **No expiry / revocation** today — same lifetime rules as the typed invite code (lives with the workspace row). Add a future migration if you need rotate/expire.
+- **Rotate / invalidate links:** members call `rotate_invite_token(workspace_id)` (same gate as workspace settings update). The typed `invite_code` is unchanged; prior deep links stop working. Available in the invite share UI as **Reset invite link**.
+- Pending deep-link credentials on device expire after **24 hours** and are cleared on successful join, definitive join failure, and sign-out.
 
 Go API fallback: no token endpoint. The Flutter client degrades to the typed-code join UI (`invite_link_unsupported`).
 

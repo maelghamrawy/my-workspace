@@ -13,6 +13,7 @@ Migrations live in `supabase/migrations/`:
 3. `0003_rls_hardening_and_grants.sql` — FORCE RLS, explicit `authenticated` / `service_role` grants, and RPC lockdown (Issue #22 audit).
 4. `0004_workspace_alert_label.sql` — Optional per-workspace `alert_label` for the custom notify button / FCM body.
 5. `0005_invite_token.sql` — Unguessable `invite_token` + `join_workspace_by_token` for deep-link invites (typed `invite_code` unchanged).
+6. `0006_rotate_invite_token.sql` — Member-only `rotate_invite_token` to invalidate prior deep links.
 
 ### Option A: Supabase CLI (Recommended)
 
@@ -42,6 +43,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invite_token_join_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rotate_invite_token_test.sql
 ```
 
 Invite deep links / WhatsApp share / owner hosting steps: [`docs/INVITE_LINKS.md`](INVITE_LINKS.md).

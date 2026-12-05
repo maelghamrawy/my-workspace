@@ -76,6 +76,7 @@ void main() {
 
     expect(find.text('Invite someone'), findsOneWidget);
     expect(find.text('Share on WhatsApp'), findsOneWidget);
+    expect(find.text('Reset invite link'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
@@ -102,6 +103,7 @@ void main() {
 
     expect(find.text('ادعُ شخصاً'), findsOneWidget);
     expect(find.text('مشاركة عبر واتساب'), findsOneWidget);
+    expect(find.text('إعادة تعيين رابط الدعوة'), findsOneWidget);
     expect(find.text('تخطي'), findsOneWidget);
   });
 

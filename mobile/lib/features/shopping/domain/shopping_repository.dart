@@ -17,6 +17,12 @@ abstract class ShoppingRepository {
   /// `invite_link_unsupported` so the UI can degrade to the typed-code flow.
   Future<Workspace> joinWorkspaceByToken(String inviteToken);
 
+  /// Replaces [Workspace.inviteToken] so prior deep links stop working.
+  /// Typed [Workspace.inviteCode] is unchanged.
+  ///
+  /// Go-API fallback should throw `invite_link_unsupported`.
+  Future<Workspace> rotateInviteToken(String workspaceId);
+
   Future<Workspace> getWorkspace(String id);
 
   /// Updates workspace fields. [alertLabel] is applied only when
