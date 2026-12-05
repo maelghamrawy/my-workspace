@@ -61,12 +61,17 @@ func workspaceJSON(ws domain.Workspace) gin.H {
 	if spent == "" {
 		spent = "0.00"
 	}
+	var alert any
+	if ws.AlertLabel != nil {
+		alert = *ws.AlertLabel
+	}
 	return gin.H{
 		"id":               ws.ID.String(),
 		"name":             ws.Name,
 		"type":             string(ws.Type),
 		"renewal_day":      renewal,
 		"active_month":     active,
+		"alert_label":      alert,
 		"budget_amount":    domain.FormatMoney(mustMoney(ws.BudgetAmount)),
 		"spent_amount":     domain.FormatMoney(mustMoney(spent)),
 		"remaining_budget": domain.RemainingBudget(ws.BudgetAmount, spent),

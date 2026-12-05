@@ -14,6 +14,7 @@ class AppTextField extends StatelessWidget {
     this.autofillHints,
     this.onSubmitted,
     this.suffix,
+    this.maxLength,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class AppTextField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onSubmitted;
   final Widget? suffix;
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -39,11 +41,13 @@ class AppTextField extends StatelessWidget {
       validator: validator,
       autofillHints: autofillHints,
       onFieldSubmitted: onSubmitted,
+      maxLength: maxLength,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         prefixIcon: icon == null ? null : Icon(icon),
         suffixIcon: suffix,
+        counterText: maxLength == null ? null : '',
       ),
     );
   }

@@ -27,6 +27,7 @@ type Workspace struct {
 	Type           WorkspaceType
 	RenewalDay     *int16
 	ActiveMonth    *string
+	AlertLabel     *string
 	BudgetAmount   string
 	InviteCode     string
 	CreatedBy      uuid.UUID
@@ -36,6 +37,21 @@ type Workspace struct {
 	BillingCycle   string
 	PendingCount   int
 	PurchasedCount int
+}
+
+const MaxAlertLabelLen = 60
+
+// NormalizeAlertLabel trims and validates optional alert button text.
+// Empty input yields nil. Over-long input is a validation error.
+func NormalizeAlertLabel(raw string) (*string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if len([]rune(trimmed)) > MaxAlertLabelLen {
+		return nil, Wrap(ErrValidation, "validation_failed", "alert_label must be at most 60 characters")
+	}
+	return &trimmed, nil
 }
 
 type WorkspaceMember struct {

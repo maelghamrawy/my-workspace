@@ -28,7 +28,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 TO authenticated;
 GRANT EXECUTE ON FUNCTION
     public.is_workspace_member(UUID),
-    public.create_workspace_with_member(TEXT, TEXT, NUMERIC, INT),
+    public.create_workspace_with_member(TEXT, TEXT, NUMERIC, INT, TEXT),
     public.join_workspace_by_code(TEXT),
     public.list_my_workspaces(),
     public.purchase_order(UUID, UUID, NUMERIC, NUMERIC),

@@ -18,6 +18,7 @@ abstract class ShoppingRepository {
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
   });
 
   Future<void> deleteWorkspace(String id);

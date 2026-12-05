@@ -212,12 +212,14 @@ class ShoppingController extends Notifier<ShoppingState> {
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
   }) async {
     final updated = await _repo.updateWorkspace(
       id: id,
       name: name,
       budgetAmount: budgetAmount,
       renewalDay: renewalDay,
+      alertLabel: alertLabel,
     );
     _putWorkspace(updated);
   }

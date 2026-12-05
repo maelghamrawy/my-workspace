@@ -24,6 +24,22 @@ void main() {
       const WorkspaceDraft.oneTime(name: 'Trip', activeMonth: '2026-11').isValid,
       isTrue,
     );
+    expect(
+      WorkspaceDraft.recurring(
+        name: 'Home',
+        renewalDay: 28,
+        alertLabel: 'x' * 61,
+      ).isValid,
+      isFalse,
+    );
+    expect(
+      const WorkspaceDraft.oneTime(
+        name: 'Trip',
+        activeMonth: '2026-11',
+        alertLabel: "I'm at the airport",
+      ).normalizedAlertLabel,
+      "I'm at the airport",
+    );
   });
 
   test('purchase amounts reject zero, blank, and extra decimals', () {

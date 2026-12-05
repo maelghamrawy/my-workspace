@@ -27,6 +27,7 @@ class FakeShoppingRepository implements ShoppingRepository {
       kind: draft.type,
       renewalDay: draft.renewalDay,
       activeMonth: draft.activeMonth,
+      alertLabel: draft.normalizedAlertLabel,
       budgetAmount: draft.budgetAmount.trim().isEmpty ? '0.00' : draft.budgetAmount.trim(),
       spentAmount: '0.00',
       remainingBudget:
@@ -66,6 +67,7 @@ class FakeShoppingRepository implements ShoppingRepository {
     String? name,
     String? budgetAmount,
     int? renewalDay,
+    String? alertLabel,
   }) async {
     final current = await getWorkspace(id);
     final updated = current.copyWith(
@@ -73,6 +75,8 @@ class FakeShoppingRepository implements ShoppingRepository {
       budgetAmount: budgetAmount,
       renewalDay: renewalDay,
       remainingBudget: budgetAmount,
+      alertLabel: alertLabel,
+      clearAlertLabel: alertLabel == null,
     );
     home = [for (final item in home) if (item.id == id) updated else item];
     return updated;

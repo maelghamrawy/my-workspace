@@ -445,6 +445,7 @@ func TestReportsNotifyAndExportsIntegration(t *testing.T) {
 
 	wsResp := doJSON(t, router, http.MethodPost, "/v1/workspaces", map[string]any{
 		"name": "Groceries", "type": "recurring", "renewal_day": 1, "budget_amount": "200.00",
+		"alert_label": "I'm at the supermarket",
 	}, ownerToken)
 	if wsResp.Code != http.StatusCreated {
 		t.Fatalf("create ws: %s", wsResp.Body.String())

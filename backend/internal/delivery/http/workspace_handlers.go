@@ -1,6 +1,7 @@
 package httpdelivery
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -49,13 +50,14 @@ func (h *WorkspaceHandlers) Create(c *gin.Context) {
 		RenewalDay   *int16  `json:"renewal_day"`
 		ActiveMonth  *string `json:"active_month"`
 		BudgetAmount string  `json:"budget_amount"`
+		AlertLabel   *string `json:"alert_label"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid json body", "details": gin.H{}}})
 		return
 	}
 	ws, err := h.workspaces.Create(c.Request.Context(), userID, usecase.CreateWorkspaceInput{
-		Name: req.Name, Type: domain.WorkspaceType(req.Type), RenewalDay: req.RenewalDay, ActiveMonth: req.ActiveMonth, BudgetAmount: req.BudgetAmount,
+		Name: req.Name, Type: domain.WorkspaceType(req.Type), RenewalDay: req.RenewalDay, ActiveMonth: req.ActiveMonth, BudgetAmount: req.BudgetAmount, AlertLabel: req.AlertLabel,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -94,18 +96,48 @@ func (h *WorkspaceHandlers) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid workspace_id", "details": gin.H{}}})
 		return
 	}
-	var req struct {
-		Name         *string `json:"name"`
-		BudgetAmount *string `json:"budget_amount"`
-		RenewalDay   *int16  `json:"renewal_day"`
-	}
+	var req map[string]json.RawMessage
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid json body", "details": gin.H{}}})
 		return
 	}
-	ws, err := h.workspaces.Update(c.Request.Context(), userID, wsID, usecase.UpdateWorkspaceInput{
-		Name: req.Name, BudgetAmount: req.BudgetAmount, RenewalDay: req.RenewalDay,
-	})
+	in := usecase.UpdateWorkspaceInput{}
+	if raw, ok := req["name"]; ok {
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid name", "details": gin.H{}}})
+			return
+		}
+		in.Name = &name
+	}
+	if raw, ok := req["budget_amount"]; ok {
+		var budget string
+		if err := json.Unmarshal(raw, &budget); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid budget_amount", "details": gin.H{}}})
+			return
+		}
+		in.BudgetAmount = &budget
+	}
+	if raw, ok := req["renewal_day"]; ok {
+		var day int16
+		if err := json.Unmarshal(raw, &day); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid renewal_day", "details": gin.H{}}})
+			return
+		}
+		in.RenewalDay = &day
+	}
+	if raw, ok := req["alert_label"]; ok {
+		in.SetAlertLabel = true
+		if string(raw) != "null" {
+			var label string
+			if err := json.Unmarshal(raw, &label); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "validation_failed", "message": "invalid alert_label", "details": gin.H{}}})
+				return
+			}
+			in.AlertLabel = &label
+		}
+	}
+	ws, err := h.workspaces.Update(c.Request.Context(), userID, wsID, in)
 	if err != nil {
 		writeError(c, err)
 		return

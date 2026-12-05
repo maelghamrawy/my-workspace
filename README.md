@@ -50,6 +50,7 @@ SQL RLS / RPC tests (local Postgres 16 + auth stubs — see setup guide):
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_smoke_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_and_cron_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_idor_hardening_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_label_rls_test.sql
 ```
 
 ### 4. iOS App Store builds (no local Mac)

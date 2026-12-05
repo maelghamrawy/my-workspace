@@ -30,6 +30,7 @@ type CreateWorkspaceInput struct {
 	RenewalDay   *int16
 	ActiveMonth  *string
 	BudgetAmount string
+	AlertLabel   *string
 }
 
 func (u *WorkspaceUsecase) Create(ctx context.Context, userID uuid.UUID, in CreateWorkspaceInput) (domain.Workspace, error) {
@@ -40,7 +41,15 @@ func (u *WorkspaceUsecase) Create(ctx context.Context, userID uuid.UUID, in Crea
 	if err := domain.ValidateWorkspaceCreate(in.Name, in.Type, in.RenewalDay, in.ActiveMonth, budget); err != nil {
 		return domain.Workspace{}, err
 	}
-	return u.workspaces.Create(ctx, strings.TrimSpace(in.Name), in.Type, in.RenewalDay, in.ActiveMonth, budget, userID)
+	alertLabel := in.AlertLabel
+	if alertLabel != nil {
+		normalized, err := domain.NormalizeAlertLabel(*alertLabel)
+		if err != nil {
+			return domain.Workspace{}, err
+		}
+		alertLabel = normalized
+	}
+	return u.workspaces.Create(ctx, strings.TrimSpace(in.Name), in.Type, in.RenewalDay, in.ActiveMonth, budget, alertLabel, userID)
 }
 
 func (u *WorkspaceUsecase) List(ctx context.Context, userID uuid.UUID, view string) ([]domain.Workspace, error) {
@@ -61,9 +70,11 @@ func (u *WorkspaceUsecase) Get(ctx context.Context, userID, workspaceID uuid.UUI
 }
 
 type UpdateWorkspaceInput struct {
-	Name         *string
-	BudgetAmount *string
-	RenewalDay   *int16
+	Name          *string
+	BudgetAmount  *string
+	RenewalDay    *int16
+	AlertLabel    *string
+	SetAlertLabel bool
 }
 
 func (u *WorkspaceUsecase) Update(ctx context.Context, userID, workspaceID uuid.UUID, in UpdateWorkspaceInput) (domain.Workspace, error) {
@@ -82,7 +93,17 @@ func (u *WorkspaceUsecase) Update(ctx context.Context, userID, workspaceID uuid.
 			return domain.Workspace{}, err
 		}
 	}
-	ws, err := u.workspaces.Update(ctx, workspaceID, in.Name, in.BudgetAmount, in.RenewalDay, u.now().UTC())
+	if in.SetAlertLabel {
+		normalized, err := domain.NormalizeAlertLabel("")
+		if in.AlertLabel != nil {
+			normalized, err = domain.NormalizeAlertLabel(*in.AlertLabel)
+		}
+		if err != nil {
+			return domain.Workspace{}, err
+		}
+		in.AlertLabel = normalized
+	}
+	ws, err := u.workspaces.Update(ctx, workspaceID, in.Name, in.BudgetAmount, in.RenewalDay, in.AlertLabel, in.SetAlertLabel, u.now().UTC())
 	if err != nil {
 		return domain.Workspace{}, err
 	}

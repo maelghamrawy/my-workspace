@@ -80,6 +80,7 @@ void main() {
             'p_type': 'recurring',
             'p_budget_amount': 500.0,
             'p_renewal_day': 15,
+            'p_alert_label': null,
           },
         ),
       ).called(1);

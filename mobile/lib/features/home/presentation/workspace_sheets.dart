@@ -53,6 +53,7 @@ class CreateWorkspaceSheet extends ConsumerStatefulWidget {
 class _CreateWorkspaceSheetState extends ConsumerState<CreateWorkspaceSheet> {
   final _name = TextEditingController();
   final _budget = TextEditingController();
+  final _alert = TextEditingController();
   var _recurring = true;
   var _day = 1;
   var _saving = false;
@@ -64,6 +65,7 @@ class _CreateWorkspaceSheetState extends ConsumerState<CreateWorkspaceSheet> {
   void dispose() {
     _name.dispose();
     _budget.dispose();
+    _alert.dispose();
     super.dispose();
   }
 
@@ -99,6 +101,14 @@ class _CreateWorkspaceSheetState extends ConsumerState<CreateWorkspaceSheet> {
               controller: _budget,
               label: 'createWorkspace.budget'.tr(),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              controller: _alert,
+              label: 'createWorkspace.alertLabel'.tr(),
+              hint: 'createWorkspace.alertHint'.tr(),
+              maxLength: WorkspaceDraft.maxAlertLabelLength,
+              textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: AppSpacing.md),
             Text('createWorkspace.renewal'.tr(), style: text.titleSmall),
@@ -173,11 +183,13 @@ class _CreateWorkspaceSheetState extends ConsumerState<CreateWorkspaceSheet> {
             name: _name.text,
             renewalDay: _day,
             budgetAmount: _budget.text,
+            alertLabel: _alert.text,
           )
         : WorkspaceDraft.oneTime(
             name: _name.text,
             activeMonth: BillingCycle.fromDate(DateTime.now()),
             budgetAmount: _budget.text,
+            alertLabel: _alert.text,
           );
     if (!draft.isValid) {
       setState(() => _error = 'createWorkspace.invalid'.tr());
@@ -298,6 +310,7 @@ class EditWorkspaceSheet extends ConsumerStatefulWidget {
 class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
   late final TextEditingController _name;
   late final TextEditingController _budget;
+  late final TextEditingController _alert;
   late int _day;
   var _saving = false;
   String? _error;
@@ -307,6 +320,7 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
     super.initState();
     _name = TextEditingController(text: widget.workspace.name);
     _budget = TextEditingController(text: widget.workspace.budgetAmount);
+    _alert = TextEditingController(text: widget.workspace.alertLabel ?? '');
     _day = widget.workspace.renewalDay ?? 1;
   }
 
@@ -314,6 +328,7 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
   void dispose() {
     _name.dispose();
     _budget.dispose();
+    _alert.dispose();
     super.dispose();
   }
 
@@ -343,6 +358,13 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
               label: 'createWorkspace.budget'.tr(),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              controller: _alert,
+              label: 'createWorkspace.alertLabel'.tr(),
+              hint: 'createWorkspace.alertHint'.tr(),
+              maxLength: WorkspaceDraft.maxAlertLabelLength,
             ),
             if (widget.workspace.isRecurring) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -378,12 +400,14 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
             name: _name.text,
             renewalDay: _day,
             budgetAmount: _budget.text,
+            alertLabel: _alert.text,
           )
         : WorkspaceDraft.oneTime(
             name: _name.text,
             activeMonth: widget.workspace.activeMonth ??
                 BillingCycle.fromDate(DateTime.now()),
             budgetAmount: _budget.text,
+            alertLabel: _alert.text,
           );
     if (!draft.isValid) {
       setState(() => _error = 'createWorkspace.invalid'.tr());
@@ -399,6 +423,7 @@ class _EditWorkspaceSheetState extends ConsumerState<EditWorkspaceSheet> {
             name: _name.text.trim(),
             budgetAmount: _budget.text.trim().isEmpty ? '0.00' : _budget.text.trim(),
             renewalDay: widget.workspace.isRecurring ? _day : null,
+            alertLabel: draft.normalizedAlertLabel,
           );
       if (mounted) Navigator.pop(context);
     } on AppException catch (error) {

@@ -16,6 +16,7 @@ const _groceries = Workspace(
   name: 'Groceries',
   kind: WorkspaceKind.recurring,
   renewalDay: 28,
+  alertLabel: "I'm at the supermarket",
   budgetAmount: '4000.00',
   spentAmount: '1550.00',
   remainingBudget: '2450.00',
@@ -81,13 +82,20 @@ void main() {
     await settle(tester);
     expect(find.text('Renews monthly'), findsOneWidget);
     expect(find.text('Automatic renewal day'), findsOneWidget);
+    expect(find.text('Alert button text (optional)'), findsOneWidget);
+    expect(
+      find.text("e.g. I'm at the supermarket · I'm at the airport"),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('This month only'));
     await settle(tester);
     expect(find.text('Automatic renewal day'), findsNothing);
+    expect(find.text('Alert button text (optional)'), findsOneWidget);
   });
 
-  testWidgets('one-time workspace hides the staples section', (tester) async {
+  testWidgets('one-time workspace without alert hides the notify button',
+      (tester) async {
     final shopping = FakeShoppingRepository(home: [_trip]);
     await pumpScreen(
       tester,
@@ -97,7 +105,21 @@ void main() {
 
     expect(find.text('Orders for this month only'), findsOneWidget);
     expect(find.textContaining('Staples'), findsNothing);
-    expect(find.text("I'm at the supermarket now"), findsOneWidget);
+    expect(find.text("I'm at the supermarket"), findsNothing);
+    expect(find.byIcon(Icons.notifications_active_outlined), findsNothing);
+  });
+
+  testWidgets('workspace with alert_label shows custom notify button',
+      (tester) async {
+    final shopping = FakeShoppingRepository(home: [_groceries]);
+    await pumpScreen(
+      tester,
+      const WorkspaceDetailScreen(workspaceId: 'ws-1'),
+      shopping: shopping,
+    );
+
+    expect(find.text("I'm at the supermarket"), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_outlined), findsOneWidget);
   });
 
   testWidgets('purchase sheet rejects a missing price', (tester) async {

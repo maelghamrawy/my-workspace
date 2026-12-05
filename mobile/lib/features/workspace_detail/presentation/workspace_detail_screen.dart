@@ -257,18 +257,20 @@ class _DetailBody extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: notifying ? null : onNotify,
-          icon: notifying
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.notifications_active_outlined),
-          label: Text('workspace.atStore'.tr()),
-        ),
+        if (workspace.hasAlertLabel) ...[
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            onPressed: notifying ? null : onNotify,
+            icon: notifying
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.notifications_active_outlined),
+            label: Text(workspace.alertLabel!),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         if (workspace.isRecurring)
           Row(
